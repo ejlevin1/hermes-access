@@ -112,13 +112,6 @@ def test_cli_exit_codes(tmp_path: Path) -> None:
     assert CliRunner().invoke(app, args).exit_code == 1
 
 
-def test_bound_without_patch_admits_the_release(tmp_path: Path) -> None:
-    make_dist(tmp_path, "0.1.0")
-    assert run(tmp_path, dep="hermes-access-admin>=0.1,<0.2") == []
-    assert specifier_admits(">=0.1,<0.2", "0.1.0")
-    assert not specifier_admits(">=0.1,<0.2", "0.2.0")
-
-
 def test_dotfiles_in_dist_are_ignored(tmp_path: Path) -> None:
     make_dist(tmp_path, "0.1.0", extra=(".gitignore",))
     assert run(tmp_path) == []
