@@ -1,0 +1,17 @@
+# hermes-access settings v1. Every relative path resolves against the directory of this file.
+v: 1
+store:
+  path: ./data/access.db
+snapshot:
+  sinks:
+    - kind: file
+      path: ./data/access-snapshot.json
+  source:
+    kind: file
+    path: ./data/access-snapshot.json
+inventory:
+  hermes_home: ~/.hermes
+tools:
+  profiles: [assistant]
+audit:
+  log_denials: sample
