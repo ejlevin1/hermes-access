@@ -1,5 +1,5 @@
-"""Composition root of the admin: wires ``AdminService`` from ``AccessSettings`` (stub; admin lane builds the
-adapters). Settings are found and loaded by the client's ``app.load_settings`` (one shared loader)."""
+"""Composition root of the admin: wires ``AdminService`` from ``AccessSettings``. Settings are found and
+loaded by the client's ``app.load_settings`` (one shared loader)."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from hermes_access_admin.adapters.hermes_inventory import FsHermesInventory
 from hermes_access_admin.adapters.sqlite_repository import SqliteAccessRepository
 from hermes_access_admin.ports import SnapshotSink
 from hermes_access_admin.services.admin_service import AdminService
+from hermes_access_admin.services.validator import OfflineValidator
 
 
 def build_sinks(settings: AccessSettings) -> tuple[SnapshotSink, ...]:
@@ -32,4 +33,10 @@ def build_admin(settings: AccessSettings) -> AdminService:
         inventory=FsHermesInventory(settings.inventory.hermes_home),
         engine=default_engine(),
         clock=SystemClock(),
+        settings=settings,
     )
+
+
+def build_offline_validator() -> OfflineValidator:
+    """Validation that needs no store: the bundled ``Hermes::`` schema and the client's engine."""
+    return OfflineValidator(engine=default_engine())

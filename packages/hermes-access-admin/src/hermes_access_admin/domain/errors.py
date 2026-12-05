@@ -11,6 +11,10 @@ class StoreError(AccessAdminError):
     """The SQLite store is unreadable, locked or of an unknown schema version."""
 
 
+class SchemaVersionError(StoreError):
+    """The store was written by a newer hermes-access than this one: refuse to read or write it."""
+
+
 class NotFoundError(AccessAdminError):
     """A named entity, policy or app does not exist."""
 

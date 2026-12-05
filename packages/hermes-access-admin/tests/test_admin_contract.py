@@ -47,6 +47,7 @@ from hermes_access_admin.domain.reports import (
 from hermes_access_admin.services import impact, publisher, sync, validator
 from hermes_access_admin.services.admin_service import AdminService
 from hermes_access_admin.services.api import AdminApi
+from hermes_access_client.domain.hermes_schema import merged_schema
 from hermes_access_client.domain.manifest import parse_manifest
 from hermes_access_client.domain.refs import ActionRef, EntityRef
 from hermes_access_client.domain.settings import parse_settings
@@ -157,33 +158,33 @@ def test_apply_signature_is_keyword_only() -> None:
     ]
 
 
-def test_build_admin_names_the_owning_lane(tmp_path: Path) -> None:
+def test_build_admin_wires_an_admin_service(tmp_path: Path) -> None:
     settings = parse_settings(
         {
             "store": {"path": str(tmp_path / "s.sqlite")},
-            "snapshot": {"sinks": [{"kind": "file", "path": "x"}], "source": {"kind": "file", "path": "x"}},
+            "snapshot": {
+                "sinks": [{"kind": "file", "path": str(tmp_path / "x.json")}],
+                "source": {"kind": "file", "path": str(tmp_path / "x.json")},
+            },
+            "inventory": {"hermes_home": str(tmp_path / "home")},
         }
     )
-    with pytest.raises(NotImplementedError, match="admin lane"):
-        build_admin(settings)
+    service = build_admin(settings)
+    assert isinstance(service, AdminService)
+    assert service.list_policies() == ()
 
 
-@pytest.mark.parametrize("adapter", [SqliteAccessRepository, FileSnapshotSink, FsHermesInventory])
-def test_adapter_stubs_name_the_owning_lane(adapter: type[object], tmp_path: Path) -> None:
-    with pytest.raises(NotImplementedError, match="admin lane"):
-        adapter(tmp_path)  # pyright: ignore[reportCallIssue]
+def test_adapters_construct_on_their_paths(tmp_path: Path) -> None:
+    assert SqliteAccessRepository(tmp_path / "s.sqlite").load_state().generation == 0
+    assert FileSnapshotSink(tmp_path / "x.json").status().generation is None
+    assert FsHermesInventory(tmp_path).profiles() == ()
 
 
-def test_service_stubs_name_the_owning_lane() -> None:
+def test_services_are_implemented() -> None:
     state = StoreState(generation=0)
-    calls = [
-        lambda: validator.validate_manifest(MANIFEST),
-        lambda: validator.validate_policies((), ""),
-        lambda: validator.validate_snapshot(Path("snapshot.json")),
-        lambda: publisher.build_snapshot(state, published_at=datetime.now(UTC)),
-        lambda: sync.plan_sync(state, ()),
-    ]
-    for call in calls:
-        with pytest.raises(NotImplementedError, match="admin lane"):
-            call()
+    assert validator.validate_manifest(MANIFEST).ok
+    assert validator.validate_policies((), merged_schema()).ok
+    assert not validator.validate_snapshot(Path("missing-snapshot.json")).ok
+    assert publisher.build_snapshot(state, published_at=datetime.now(UTC)).generation == 0
+    assert sync.plan_sync(state, ()).ops == ()
     assert callable(impact.compute_impact)
