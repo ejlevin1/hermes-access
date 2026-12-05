@@ -1,0 +1,11 @@
+# Run `lefthook install` once per clone.
+pre-commit:
+  commands:
+    shell-policy:
+      run: uv run --no-config --script tools/check_shell_policy.py {staged_files}
+    ruff-format:
+      glob: "*.py"
+      run: uv run ruff format --check {staged_files}
+    ruff-check:
+      glob: "*.py"
+      run: uv run ruff check {staged_files}

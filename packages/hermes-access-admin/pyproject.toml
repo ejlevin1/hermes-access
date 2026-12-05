@@ -1,0 +1,36 @@
+    [project]
+    name = "hermes-access-admin"
+    dynamic = ["version"]
+    description = "Admin services for hermes-access: store, validation, impact reports, snapshot publishing, audit."
+    readme = "README.md"
+    license = "MIT"
+    requires-python = ">=3.11"
+    dependencies = ["hermes-access-client"]
+    classifiers = [
+      "Programming Language :: Python :: 3 :: Only",
+      "License :: OSI Approved :: MIT License",
+      "Typing :: Typed",
+    ]
+
+    [project.urls]
+    Homepage = "https://github.com/ejlevin1/hermes-access"
+    Issues = "https://github.com/ejlevin1/hermes-access/issues"
+
+[tool.uv.sources]
+hermes-access-client = { workspace = true }
+
+    [build-system]
+    requires = ["hatchling>=1.26", "hatch-vcs>=0.4"]
+    build-backend = "hatchling.build"
+
+    [tool.hatch.version]
+    source = "vcs"
+    tag-pattern = "^v(?P<version>.+)$"
+
+    [tool.hatch.version.raw-options]
+    root = "../.."
+    git_describe_command = ["git", "describe", "--dirty", "--tags", "--long", "--match", "v*"]
+    fallback_version = "0.0.0+unknown"
+
+    [tool.hatch.build.targets.wheel]
+    packages = ["src/hermes_access_admin"]

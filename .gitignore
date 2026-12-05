@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+# real config, stores and snapshots never belong in the repo (examples/ holds the example config)
+hermes-access-control.yaml
+*.db
+*.db-wal
+*.db-shm
+*.snapshot.json
+data/
+.DS_Store

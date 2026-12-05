@@ -1,0 +1,87 @@
+# uv workspace root (virtual): the packages live in packages/*; repo tooling is the separate tools/ project.
+[tool.uv.workspace]
+members = ["packages/*"]
+
+[dependency-groups]
+dev = [
+  "pytest>=8",
+  "ruff>=0.8",
+  "basedpyright>=1.20",
+  "import-linter>=2.1",
+  "pylint>=3.3",
+  "commitizen>=4",
+]
+
+[tool.pytest.ini_options]
+addopts = "--import-mode=importlib -q"
+testpaths = [
+  "packages/hermes-access-client/tests",
+  "packages/hermes-access-admin/tests",
+  "packages/hermes-access-cli/tests",
+]
+markers = [
+  "perf: performance targets (run with -m perf)",
+  "adapter: thin integration tests against real files, SQLite, Cedar",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "N", "UP", "B", "SIM", "C4", "RET", "PERF", "PTH", "C90", "PL", "ANN", "ARG", "FBT",
+          "TID", "ERA", "T20", "RUF"]
+ignore = ["ANN401"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-args = 5
+max-branches = 12
+max-statements = 50
+max-returns = 6
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"subprocess".msg = "I/O belongs in adapters/"
+"sqlite3".msg = "I/O belongs in adapters/: use a repository port"
+"urllib.request".msg = "I/O belongs in adapters/: use an HTTP client port"
+"httpx".msg = "I/O belongs in adapters/: use an HTTP client port"
+"requests".msg = "I/O belongs in adapters/: use an HTTP client port"
+"socket".msg = "I/O belongs in adapters/"
+"os.environ".msg = "Config is read once in the composition root (app.py)"
+"os.getenv".msg = "Config is read once in the composition root (app.py)"
+"time.sleep".msg = "Use the Clock port"
+
+[tool.ruff.lint.per-file-ignores]
+"packages/*/src/*/adapters/**" = ["TID251"]
+"packages/*/src/*/app.py" = ["TID251"]
+"packages/*/src/*/cli/**" = ["T20", "FBT"]
+"packages/*/tests/**" = ["ANN", "PLR2004", "TID251", "ARG", "FBT"]
+"tools/**" = ["TID251", "T20", "FBT"]
+
+[tool.basedpyright]
+include = ["packages"]
+pythonVersion = "3.11"
+typeCheckingMode = "strict"
+reportAny = false
+reportExplicitAny = false
+reportUnusedCallResult = false
+
+[tool.pylint.main]
+jobs = 0
+
+[tool.pylint.format]
+max-module-lines = 400
+
+[tool.pylint.similarities]
+min-similarity-lines = 8
+ignore-comments = true
+ignore-docstrings = true
+ignore-imports = true
+ignore-signatures = true
+
+[tool.commitizen]
+name = "cz_conventional_commits"
+tag_format = "v$version"
+version_provider = "scm"

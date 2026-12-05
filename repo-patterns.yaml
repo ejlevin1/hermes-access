@@ -1,0 +1,6 @@
+# repo-patterns.yaml: repo-level policy read by tools/check_shell_policy.py (skill repo-patterns).
+# The allowlist only shrinks: converting a legacy script deletes its entry.
+
+shell:
+  max_entrypoint_lines: 15   # non-comment lines a thin entrypoint may have
+  allow: []

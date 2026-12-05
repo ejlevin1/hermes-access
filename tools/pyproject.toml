@@ -1,0 +1,16 @@
+# tools/pyproject.toml: the repo's tooling project (own deps + uv.lock, independent of the packages).
+[project]
+name = "hac-tools"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["typer==0.21.1", "pyyaml==6.0.3"]
+
+[project.scripts]
+hacdev = "hac_tools.cli:app"
+
+[dependency-groups]
+dev = ["pytest", "ruff", "basedpyright"]
+
+[build-system]
+requires = ["uv_build>=0.9,<0.12"]
+build-backend = "uv_build"

@@ -1,0 +1,6 @@
+#!/bin/sh
+# hacdev: thin entrypoint for this repo's tooling (tools/ is a uv project; logic lives there in Python).
+# Works from any directory and through symlinks; keeps the caller's working directory; passes every argument through.
+set -eu
+root=$(dirname -- "$(readlink -f -- "$0")")
+exec uv run --quiet --project "$root/tools" hacdev "$@"
