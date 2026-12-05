@@ -4,16 +4,13 @@ dynamic = ["version"]
 description = "Headless Hermes plugin for hermes-access: opt-in agent tools over the admin services."
 license = "MIT"
 requires-python = ">=3.11"
-dependencies = ["hermes-access-admin"]
+dependencies = ["hermes-access-admin>=0.1.0,<0.2.0"]
 classifiers = [
   "Private :: Do Not Upload",
   "Programming Language :: Python :: 3 :: Only",
   "License :: OSI Approved :: MIT License",
   "Typing :: Typed",
 ]
-
-[tool.uv.sources]
-hermes-access-admin = { workspace = true }
 
 [build-system]
 requires = ["hatchling>=1.26", "hatch-vcs>=0.4"]

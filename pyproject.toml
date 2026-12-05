@@ -2,6 +2,11 @@
 [tool.uv.workspace]
 members = ["packages/*", "plugin"]
 
+# Dev resolves the plugin's PyPI-style admin bound from the workspace; plugin/pyproject.toml must not carry
+# sources (Hermes builds the plugin outside this workspace).
+[tool.uv.sources]
+hermes-access-admin = { workspace = true }
+
 [dependency-groups]
 dev = [
   "pytest>=8",
