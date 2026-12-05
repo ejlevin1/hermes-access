@@ -5,7 +5,7 @@ description = "Read-only client for hermes-access: fast in-process RBAC/ABAC dec
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = ["pydantic>=2.9,<3", "pyyaml>=6,<7", "cedarpy==4.12.2", "typing-extensions>=4.12"]
 classifiers = [
   "Programming Language :: Python :: 3 :: Only",
   "License :: OSI Approved :: MIT License",
