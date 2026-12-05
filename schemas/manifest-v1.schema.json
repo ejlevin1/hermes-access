@@ -1,0 +1,138 @@
+{
+  "$defs": {
+    "PolicyTestCase": {
+      "additionalProperties": false,
+      "description": "A policy test: ``principal`` is an email, ``action``/``resource`` Cedar uids\n(``ExampleApp::Action::\"feature.use\"``); ``groups`` None means UNKNOWN.",
+      "properties": {
+        "action": {
+          "title": "Action",
+          "type": "string"
+        },
+        "context": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Context",
+          "type": "object"
+        },
+        "expect": {
+          "enum": [
+            "allow",
+            "deny"
+          ],
+          "title": "Expect",
+          "type": "string"
+        },
+        "groups": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": [],
+          "title": "Groups"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "principal": {
+          "minLength": 1,
+          "title": "Principal",
+          "type": "string"
+        },
+        "resource": {
+          "title": "Resource",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "principal",
+        "action",
+        "resource",
+        "expect"
+      ],
+      "title": "PolicyTestCase",
+      "type": "object"
+    },
+    "PolicyText": {
+      "additionalProperties": false,
+      "description": "One Cedar policy statement with its stable id (exactly one ``permit``/``forbid`` per text).",
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "text": {
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text"
+      ],
+      "title": "PolicyText",
+      "type": "object"
+    }
+  },
+  "$id": "https://github.com/ejlevin1/hermes-access/blob/main/schemas/manifest-v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Manifest v1 (``extra=\"forbid\"``): ``schema`` is a Cedar fragment declaring only ``namespace``.",
+  "properties": {
+    "app": {
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "title": "App",
+      "type": "string"
+    },
+    "default_policies": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/PolicyText"
+      },
+      "title": "Default Policies",
+      "type": "array"
+    },
+    "namespace": {
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+      "title": "Namespace",
+      "type": "string"
+    },
+    "schema": {
+      "title": "Schema",
+      "type": "string"
+    },
+    "tests": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/PolicyTestCase"
+      },
+      "title": "Tests",
+      "type": "array"
+    },
+    "v": {
+      "const": 1,
+      "default": 1,
+      "title": "V",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "app",
+    "namespace",
+    "schema"
+  ],
+  "title": "Manifest",
+  "type": "object"
+}

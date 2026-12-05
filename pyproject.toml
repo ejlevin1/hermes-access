@@ -1,6 +1,6 @@
 # uv workspace root (virtual): the packages live in packages/*; repo tooling is the separate tools/ project.
 [tool.uv.workspace]
-members = ["packages/*"]
+members = ["packages/*", "plugin"]
 
 [dependency-groups]
 dev = [
@@ -10,14 +10,16 @@ dev = [
   "import-linter>=2.1",
   "pylint>=3.3",
   "commitizen>=4",
+  "types-pyyaml>=6",
 ]
 
 [tool.pytest.ini_options]
-addopts = "--import-mode=importlib -q"
+addopts = "--import-mode=importlib -q -m \"not perf\""
 testpaths = [
   "packages/hermes-access-client/tests",
   "packages/hermes-access-admin/tests",
   "packages/hermes-access-cli/tests",
+  "plugin/tests",
 ]
 markers = [
   "perf: performance targets (run with -m perf)",
@@ -57,11 +59,12 @@ max-returns = 6
 "packages/*/src/*/adapters/**" = ["TID251"]
 "packages/*/src/*/app.py" = ["TID251"]
 "packages/*/src/*/cli/**" = ["T20", "FBT"]
+"plugin/tests/**" = ["ANN", "PLR2004", "TID251", "ARG", "FBT"]
 "packages/*/tests/**" = ["ANN", "PLR2004", "TID251", "ARG", "FBT"]
 "tools/**" = ["TID251", "T20", "FBT"]
 
 [tool.basedpyright]
-include = ["packages"]
+include = ["packages", "plugin"]
 pythonVersion = "3.11"
 typeCheckingMode = "strict"
 reportAny = false
@@ -72,6 +75,7 @@ reportUnusedCallResult = false
 jobs = 0
 
 [tool.pylint.format]
+max-line-length = 110
 max-module-lines = 400
 
 [tool.pylint.similarities]
@@ -80,6 +84,40 @@ ignore-comments = true
 ignore-docstrings = true
 ignore-imports = true
 ignore-signatures = true
+
+[tool.importlinter]
+root_packages = ["hermes_access_client", "hermes_access_admin", "hermes_access_cli", "hermes_access_plugin"]
+include_external_packages = false
+
+[[tool.importlinter.contracts]]
+name = "client layers"
+type = "layers"
+containers = ["hermes_access_client"]
+layers = ["app", "adapters", "services", "ports", "domain"]
+
+[[tool.importlinter.contracts]]
+name = "admin layers"
+type = "layers"
+containers = ["hermes_access_admin"]
+layers = ["app", "adapters", "services", "ports", "domain"]
+
+[[tool.importlinter.contracts]]
+name = "cli layers"
+type = "layers"
+containers = ["hermes_access_cli"]
+layers = ["cli", "(app)", "(adapters)", "(services)", "(ports)", "(domain)"]
+
+[[tool.importlinter.contracts]]
+name = "client imports no admin, cli or plugin"
+type = "forbidden"
+source_modules = ["hermes_access_client"]
+forbidden_modules = ["hermes_access_admin", "hermes_access_cli", "hermes_access_plugin"]
+
+[[tool.importlinter.contracts]]
+name = "admin imports no cli or plugin"
+type = "forbidden"
+source_modules = ["hermes_access_admin"]
+forbidden_modules = ["hermes_access_cli", "hermes_access_plugin"]
 
 [tool.commitizen]
 name = "cz_conventional_commits"

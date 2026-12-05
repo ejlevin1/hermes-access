@@ -1,0 +1,176 @@
+{
+  "$defs": {
+    "AppInfo": {
+      "additionalProperties": false,
+      "description": "A registered app and its Cedar namespace (``example-app`` / ``ExampleApp``).",
+      "properties": {
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "namespace": {
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+          "title": "Namespace",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "namespace"
+      ],
+      "title": "AppInfo",
+      "type": "object"
+    },
+    "CedarEntity": {
+      "additionalProperties": false,
+      "description": "One entity in Cedar's JSON entity format: ``{uid, attrs, parents}``.",
+      "properties": {
+        "attrs": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Attrs",
+          "type": "object"
+        },
+        "parents": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/EntityUid"
+          },
+          "title": "Parents",
+          "type": "array"
+        },
+        "uid": {
+          "$ref": "#/$defs/EntityUid"
+        }
+      },
+      "required": [
+        "uid"
+      ],
+      "title": "CedarEntity",
+      "type": "object"
+    },
+    "EntityUid": {
+      "additionalProperties": false,
+      "description": "Cedar JSON entity uid ``{\"type\": \"Hermes::Profile\", \"id\": \"household\"}``.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "type": {
+          "minLength": 1,
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "id"
+      ],
+      "title": "EntityUid",
+      "type": "object"
+    },
+    "JsonValue": {},
+    "PolicyText": {
+      "additionalProperties": false,
+      "description": "One Cedar policy statement with its stable id (exactly one ``permit``/``forbid`` per text).",
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "text": {
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text"
+      ],
+      "title": "PolicyText",
+      "type": "object"
+    }
+  },
+  "$id": "https://github.com/ejlevin1/hermes-access/blob/main/schemas/snapshot-v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Snapshot v1 (``extra=\"forbid\"``).\n\n``schema`` is the merged Cedar schema text (``Hermes::`` plus every app fragment); ``policies`` are the\nenabled policies only; ``roles_index`` maps each user email to the transitive closure of its roles;\n``group_roles`` maps each group id to the closure of its roles (used by ``roles_of`` without Cedar).",
+  "properties": {
+    "apps": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/AppInfo"
+      },
+      "title": "Apps",
+      "type": "array"
+    },
+    "entities": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/CedarEntity"
+      },
+      "title": "Entities",
+      "type": "array"
+    },
+    "generation": {
+      "minimum": 0,
+      "title": "Generation",
+      "type": "integer"
+    },
+    "group_roles": {
+      "additionalProperties": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "title": "Group Roles",
+      "type": "object"
+    },
+    "policies": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/PolicyText"
+      },
+      "title": "Policies",
+      "type": "array"
+    },
+    "published_at": {
+      "format": "date-time",
+      "title": "Published At",
+      "type": "string"
+    },
+    "roles_index": {
+      "additionalProperties": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "title": "Roles Index",
+      "type": "object"
+    },
+    "schema": {
+      "title": "Schema",
+      "type": "string"
+    },
+    "v": {
+      "const": 1,
+      "default": 1,
+      "title": "V",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "generation",
+    "published_at",
+    "schema"
+  ],
+  "title": "Snapshot",
+  "type": "object"
+}
