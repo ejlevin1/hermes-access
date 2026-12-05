@@ -70,9 +70,10 @@ def test_lookup_from_env_reads_only_the_named_vars(monkeypatch: pytest.MonkeyPat
     assert lookup.pwd_home.is_absolute()
 
 
-def test_from_config_reports_the_owning_lane_until_file_source_exists(config_file: Path) -> None:
-    with pytest.raises(NotImplementedError, match="client lane"):
-        from_config(config_file, app="example-app")
+def test_from_config_builds_a_client_over_the_file_source(config_file: Path) -> None:
+    client = from_config(config_file, app="example-app")
+    assert client.generation is None  # no snapshot published yet: deny everything
+    assert client.health().source_kind == "file"
 
 
 def test_redis_source_is_reserved() -> None:
