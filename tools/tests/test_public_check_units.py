@@ -20,6 +20,7 @@ from hac_tools.public_check.install_gitleaks import (
     verify_sha256,
 )
 from hac_tools.public_check.model import CommandNotFoundError, CommandResult, Mode, Request
+from hac_tools.public_check.patterns import EMAIL_OK
 
 Z = "0" * 40
 A = "a" * 40
@@ -162,3 +163,9 @@ def test_parse_added_lines_never_drops_unplaceable_file() -> None:
         ("<unparsed-file>", 1, "a"),
         ("<unparsed-file>", 2, "b"),
     ]
+
+
+def test_example_domains_are_exempt_in_any_case() -> None:
+    for addr in ("bob@example.com", "Bob@Example.com", "alice@EXAMPLE.ORG"):
+        assert EMAIL_OK.search(addr), addr
+    assert not EMAIL_OK.search("bob@" + "examples" + ".com")

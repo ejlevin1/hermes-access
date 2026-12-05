@@ -141,8 +141,8 @@ def test_settings_rejects_invalid(bad: dict[str, object]) -> None:
 
 
 def test_settings_resolved_expands_tilde_and_relative_paths() -> None:
-    settings = parse_settings(SETTINGS).resolved(base_dir=Path("/cfg"), home=Path("/home/u"))
+    settings = parse_settings(SETTINGS).resolved(base_dir=Path("/cfg"), home=Path("/h/u"))
     assert settings.store.path == Path("/cfg/store.sqlite")
     assert settings.snapshot.sinks[0] == FileLocation(path=Path("/cfg/snapshot.json"))
-    assert settings.snapshot.source == FileLocation(path=Path("/home/u/s.json"))
-    assert settings.inventory.hermes_home == Path("/home/u/.hermes")
+    assert settings.snapshot.source == FileLocation(path=Path("/h/u/s.json"))
+    assert settings.inventory.hermes_home == Path("/h/u/.hermes")

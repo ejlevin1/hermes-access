@@ -23,7 +23,10 @@ GENERIC = (
     r"/\.hermes/installs/[0-9a-f]{8,}",
     r"\.cloudflareaccess\.com",
 )
-EMAIL_OK = re.compile(r"@(example\.(com|org|net)|users\.noreply\.github\.com|localhost)\b|noreply@")
+# Domains are case-insensitive, so "Bob@Example.com" is a documentation address too.
+EMAIL_OK = re.compile(
+    r"@(example\.(com|org|net)|users\.noreply\.github\.com|localhost)\b|noreply@", re.IGNORECASE
+)
 
 
 def personal_patterns_path(env: Mapping[str, str], account_home: Path) -> Path:
