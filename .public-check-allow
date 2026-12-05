@@ -1,3 +1,3 @@
 # Narrow regexes for known false positives of the public check (matched against the offending line).
-
-Path\("/home/u(/s\.json|/\.hermes)?"\)   # hacc1 contract lane's fake home in test_models.py history (fixed to /h/u)
+# hacc1 contract lane: fake home in test_models.py history (the fixtures now use /h/u)
+Path\("/home/u(/s\.json|/\.hermes)?"\)
