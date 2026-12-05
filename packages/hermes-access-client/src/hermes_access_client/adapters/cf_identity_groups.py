@@ -50,6 +50,8 @@ def _parse_groups(body: bytes) -> GroupLookup:
         return GroupLookup.unknown("identity response is not JSON")
     if not isinstance(doc, dict):
         return GroupLookup.unknown("identity response is not an object")
+    if "err" in doc:
+        return GroupLookup.unknown("identity response reports an error")
     raw: object = doc.get("groups", [])  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
     if not isinstance(raw, list):
         return GroupLookup.unknown("identity groups is not a list")

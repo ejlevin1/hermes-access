@@ -205,3 +205,10 @@ def test_token_is_never_logged_or_kept(
     source.groups_for(token + "x", 5000.0)
     assert hashlib.sha256((token + "x").encode()).hexdigest() in source._cache  # pyright: ignore[reportPrivateUsage]
     assert token + "x" not in source._cache  # pyright: ignore[reportPrivateUsage]
+
+
+def test_error_body_is_unknown_not_empty(source: CfAccessIdentityGroups, fetch: FakeFetch) -> None:
+    fetch.body = b'{"err": "no identity"}'
+    lookup = source.groups_for(_jwt(), 5000.0)
+    assert not lookup.ok
+    assert lookup.groups_or_unknown is None

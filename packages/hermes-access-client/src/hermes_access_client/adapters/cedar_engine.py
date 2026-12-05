@@ -31,9 +31,6 @@ from hermes_access_client.domain.snapshot import CedarEntity, PolicyText
 
 log = logging.getLogger(__name__)
 
-_CORE_TYPES = frozenset({"Hermes::Role", GROUP_TYPE})
-"""Entity types every slice needs (the principal's ancestors); resources are added per request."""
-
 _DeltaKey = tuple[str, frozenset[str] | None, str, bool]
 """(principal id, groups or None, JSON of the extra entities, precompiled): requests sharing it share one
 batch. ``precompiled`` means the stored entities already hold the request's group parents."""
@@ -44,8 +41,6 @@ class _CedarHandle:
     schema: cedarpy.Schema
     policy_set: cedarpy.PolicySet
     base: cedarpy.Entities
-    core: cedarpy.Entities
-    resources: dict[tuple[str, str], dict[str, object]]
     full: cedarpy.Entities
     users: dict[str, CedarEntity]
     user_json: dict[str, dict[str, object]]
@@ -124,20 +119,12 @@ class CedarEngine:
             base = cedarpy.Entities.from_json_str(json.dumps(others), parsed_schema)
             everything = [e.model_dump(mode="json") for e in entities]
             full = cedarpy.Entities.from_json_str(json.dumps(everything), parsed_schema)
-            core_json = [e.model_dump(mode="json") for e in entities if e.uid.type in _CORE_TYPES]
-            core = cedarpy.Entities.from_json_str(json.dumps(core_json), parsed_schema)
         except ValueError as exc:
             raise PolicyCompileError(f"generation {generation} does not compile: {exc}") from exc
         handle = _CedarHandle(
             schema=parsed_schema,
             policy_set=policy_set,
             base=base,
-            core=core,
-            resources={
-                (e.uid.type, e.uid.id): e.model_dump(mode="json")
-                for e in entities
-                if e.uid.type not in _CORE_TYPES and e.uid.type != USER_TYPE
-            },
             full=full,
             users=users,
             user_json={uid: e.model_dump(mode="json") for uid, e in users.items()},
@@ -185,11 +172,6 @@ class CedarEngine:
             delta: list[object] = [_user_json(handle, principal, groups)]
             if extras != "[]":
                 delta.extend(json.loads(extras))
-            if len(batch) == 1:  # the smallest slice: roles and groups plus just the one resource
-                base = handle.core
-                resource = handle.resources.get((batch[0].resource.type, batch[0].resource.id))
-                if resource is not None:
-                    delta.append(resource)
             # stored facts were validated at load; only app-supplied extras still need the schema
             check = handle.schema if extras != "[]" else None
             try:
