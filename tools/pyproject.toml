@@ -14,3 +14,8 @@ dev = ["pytest", "ruff", "basedpyright"]
 [build-system]
 requires = ["uv_build>=0.9,<0.12"]
 build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+addopts = "--import-mode=importlib"
+pythonpath = ["tests"]
+markers = ["adapter: tests that touch the filesystem, git or subprocesses"]
