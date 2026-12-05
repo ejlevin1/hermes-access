@@ -1,2 +1,0 @@
-- Add `./hacdev public-check` (--staged, --range, --all, --history, --pre-push) and `./hacdev install-gitleaks` (sha256-verified); lefthook pre-commit/pre-push hooks and a CI `public-check` job.
-- Add the `hermes-access-client` runtime: `AccessClient` (Cedar RBAC+ABAC over a published snapshot, role index, decision cache, `allowed()` memo), a file snapshot source that reloads on change and fails closed, Cloudflare Access identity-group lookup, and in-memory fakes for tests.

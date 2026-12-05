@@ -11,7 +11,8 @@ TAG_RE = re.compile(r"^v(?P<version>\d+\.\d+\.\d+(?:(?:a|b|rc)\d+)?)$")
 PUBLISHED = ("hermes_access_client", "hermes_access_admin", "hermes_access_cli")
 PLUGIN_REQUIREMENT = "hermes-access-admin"
 _PRE_RANK = {"a": 0, "b": 1, "rc": 2, "": 3}
-_VERSION_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:(a|b|rc)(\d+))?$")
+# A bound may omit the patch number (`>=0.1,<0.2`, as in plugin.yaml): it counts as .0.
+_VERSION_RE = re.compile(r"^(\d+)\.(\d+)(?:\.(\d+))?(?:(a|b|rc)(\d+))?$")
 _CLAUSE_RE = re.compile(r"^(>=|<=|==|!=|>|<)\s*(\S+)$")
 _REQ_RE = re.compile(r"^([A-Za-z0-9._-]+)\s*(.*)$")
 
@@ -28,12 +29,12 @@ class ReleaseRequest:
 
 
 def version_key(text: str) -> VersionKey | None:
-    """Order key of a plain `X.Y.Z[aN|bN|rcN]` version (None when it is not one)."""
+    """Order key of a plain `X.Y[.Z][aN|bN|rcN]` version (None when it is not one); a missing patch is 0."""
     match = _VERSION_RE.match(text)
     if match is None:
         return None
     major, minor, patch, kind, number = match.groups()
-    return (int(major), int(minor), int(patch), _PRE_RANK[kind or ""], int(number or 0))
+    return (int(major), int(minor), int(patch or 0), _PRE_RANK[kind or ""], int(number or 0))
 
 
 def _clause_admits(op: str, bound: VersionKey, version: VersionKey) -> bool:
@@ -63,7 +64,8 @@ def specifier_admits(spec: str, version: str) -> bool:
 def _dist_problems(version: str, dist: Path) -> list[str]:
     if not dist.is_dir():
         return [f"dist: {dist} is not a directory"]
-    names = sorted(p.name for p in dist.iterdir())
+    # `uv build` writes dist/.gitignore; dotfiles are never uploaded, so they are not dists.
+    names = sorted(p.name for p in dist.iterdir() if not p.name.startswith("."))
     expected: set[str] = set()
     for package in PUBLISHED:
         expected |= {f"{package}-{version}.tar.gz", f"{package}-{version}-py3-none-any.whl"}
