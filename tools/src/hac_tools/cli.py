@@ -18,6 +18,7 @@ from hac_tools.public_check.install_gitleaks import (
 )
 from hac_tools.public_check.model import Mode, Request, Result
 from hac_tools.public_check.runner import SubprocessRunner
+from hac_tools.release import ReleaseRequest, check_release
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
 
@@ -116,3 +117,25 @@ def install_gitleaks_cmd(
         typer.echo(str(exc), err=True)
         raise typer.Exit(1) from exc
     typer.echo(f"install-gitleaks: installed {binary}")
+
+
+def run_release_check(*, request: ReleaseRequest) -> list[str]:
+    """Delegate: problems of a release (tag, dist directory, plugin manifest)."""
+    return check_release(request)
+
+
+@app.command("release-check")
+def release_check(
+    tag: Annotated[str, typer.Option("--tag", help="Release tag, e.g. v0.1.0.")],
+    dist: Annotated[Path, typer.Option("--dist", help="Directory holding the built dists.")] = Path("dist"),
+    plugin_yaml: Annotated[Path, typer.Option("--plugin-yaml", help="Plugin manifest.")] = Path(
+        "plugin/plugin.yaml"
+    ),
+) -> None:
+    """Fail unless dist/ holds exactly the published packages at the tag version and plugin.yaml agrees."""
+    problems = run_release_check(request=ReleaseRequest(tag=tag, dist=dist, plugin_yaml=plugin_yaml))
+    for line in problems:
+        typer.echo(f"release-check: {line}", err=True)
+    if problems:
+        raise typer.Exit(1)
+    typer.echo(f"release-check: {tag} ok")

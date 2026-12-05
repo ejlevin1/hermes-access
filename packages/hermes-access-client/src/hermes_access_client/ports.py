@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Protocol
 
 from hermes_access_client.domain.decision import Decision, GroupLookup, Health, Request
 from hermes_access_client.domain.engine import CompiledPolicies
+from hermes_access_client.domain.errors import HermesAccessError
 from hermes_access_client.domain.settings import AccessSettings
 from hermes_access_client.domain.snapshot import CedarEntity, LoadedSnapshot, PolicyText
 
@@ -75,4 +76,17 @@ class Clock(Protocol):
 
     def now(self) -> float:
         """Seconds since the epoch."""
+        ...
+
+
+class IdentityFetchError(HermesAccessError):
+    """The identity endpoint could not be fetched (network error, non-200, redirect or oversized body)."""
+
+
+class IdentityFetch(Protocol):
+    """One bounded HTTPS GET, injected into identity adapters so tests have no network."""
+
+    def get(self, url: str, *, headers: Mapping[str, str], timeout_s: float, max_bytes: int) -> bytes:
+        """The response body (at most ``max_bytes``); raises ``IdentityFetchError`` on any failure,
+        non-200 answer, redirect or oversized body."""
         ...

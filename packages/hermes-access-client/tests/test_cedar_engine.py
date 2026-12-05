@@ -200,3 +200,31 @@ def test_validate_reports_per_policy(engine: CedarEngine, sample_policies: list[
     assert problems
     assert all(p.startswith("bad: ") for p in problems)
     assert engine.validate([], "namespace {")[0].startswith("schema: ")
+
+
+def test_single_and_batched_decide_alike_with_extras_reading_stored_entities(
+    engine: CedarEngine, sample_entities: list[CedarEntity]
+) -> None:
+    """A forbid reading a stored Hermes entity through an extra must apply to a lone request too."""
+    fragment = (
+        "namespace ExampleApp { entity Chat { profile: Hermes::Profile }; "
+        'action "chat.open" in [Hermes::Action::"profile.view"] '
+        "appliesTo { principal: [Hermes::User], resource: [Chat], context: Hermes::Context }; }"
+    )
+    policies = [
+        PolicyText(id="open", text="permit(principal, action, resource is ExampleApp::Chat);"),
+        PolicyText(
+            id="no-host",
+            text="forbid(principal, action, resource is ExampleApp::Chat) "
+            'when { resource.profile.risk == "host" };',
+        ),
+    ]
+    compiled = engine.load(policies, merged_schema((fragment,)), sample_entities)
+    chat = EntityRef("ExampleApp::Chat", "c1")
+    extra = (Entity(ref=chat, attrs={"profile": {"__entity": {"type": ASSISTANT.type, "id": ASSISTANT.id}}}),)
+    req = _req("bob@example.com", ActionRef("ExampleApp", "chat.open"), chat, extra=extra)
+    single = engine.decide(compiled, [req])
+    pair = engine.decide(compiled, [req, req])
+    assert [d.allow for d in single] == [False]
+    assert [d.allow for d in pair] == [False, False]
+    assert single[0].reasons == pair[0].reasons

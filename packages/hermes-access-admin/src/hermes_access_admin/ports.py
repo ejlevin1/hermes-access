@@ -9,7 +9,7 @@ from typing import Protocol
 from hermes_access_client.domain.snapshot import Snapshot
 
 from hermes_access_admin.domain.changes import Actor, ChangeSet
-from hermes_access_admin.domain.reports import AuditEntry, InventoryItem, StoreState
+from hermes_access_admin.domain.reports import AuditEntry, InventoryItem, SinkStatus, StoreHealth, StoreState
 
 
 class AccessRepository(Protocol):
@@ -30,12 +30,25 @@ class AccessRepository(Protocol):
         """Audit entries, newest first, optionally since a time and/or by actor name."""
         ...
 
+    def record(self, entry: AuditEntry) -> None:
+        """Write one audit row that changes no access data (a rejected change, a logged denial); the
+        generation is not bumped."""
+        ...
+
+    def health(self) -> StoreHealth:
+        """Path, generation, schema version, writability and file mode of the store."""
+        ...
+
 
 class SnapshotSink(Protocol):
     """Where ``publish`` writes snapshots (file today; Redis reserved)."""
 
     def publish(self, snapshot: Snapshot) -> str:
         """Write ``snapshot`` atomically; returns a display name of the target (``file:~/...``)."""
+        ...
+
+    def status(self) -> SinkStatus:
+        """The target's name, the generation currently published there and whether its mode is 0600."""
         ...
 
 
