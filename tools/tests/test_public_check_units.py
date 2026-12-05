@@ -153,3 +153,12 @@ def test_append_github_path(tmp_path: Path) -> None:
     gh = tmp_path / "gh"
     append_github_path(gh, tmp_path / "bin")
     assert gh.read_text() == f"{tmp_path / 'bin'}\n"
+
+
+def test_parse_added_lines_never_drops_unplaceable_file() -> None:
+    diff = "diff --git x y\n+++ weird-header\n@@ -0,0 +1,2 @@\n+a\n+b\n"
+    found = parse_added_lines(diff)
+    assert [(f.file, f.line, f.text) for f in found] == [
+        ("<unparsed-file>", 1, "a"),
+        ("<unparsed-file>", 2, "b"),
+    ]

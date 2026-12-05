@@ -14,7 +14,13 @@ class SubprocessRunner:
         """Run `argv` in `cwd` and capture its output."""
         try:
             done = subprocess.run(
-                list(argv), cwd=cwd, input=stdin, capture_output=True, text=True, check=False
+                list(argv),
+                cwd=cwd,
+                input=stdin,
+                capture_output=True,
+                text=True,
+                errors="replace",
+                check=False,
             )
         except FileNotFoundError as exc:
             msg = f"{argv[0]}: command not found"

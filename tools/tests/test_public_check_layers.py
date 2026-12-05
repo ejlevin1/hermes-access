@@ -169,3 +169,24 @@ def test_git_failure_is_reported(tmp_path: Path) -> None:
     request = Request(mode=Mode.ALL)
     result = run_public_check(request, runner=SubprocessRunner(), env=env, account_home=tmp_path, cwd=outside)
     assert result.rc == 1
+
+
+@pytest.mark.adapter
+@pytest.mark.parametrize(
+    ("config", "name"),
+    [
+        (("diff.noprefix", "true"), "f.txt"),
+        (("diff.mnemonicPrefix", "true"), "f.txt"),
+        (("core.quotePath", "true"), "café.txt"),
+        (("core.quotePath", "false"), "café.txt"),
+        (("core.quotePath", "true"), 'we"ird.txt'),
+    ],
+    ids=["noprefix", "mnemonic", "quoted-nonascii", "unquoted-nonascii", "quote-char"],
+)
+def test_staged_blocks_under_user_diff_config(repo: Repo, config: tuple[str, str], name: str) -> None:
+    repo.git("config", *config)
+    repo.write(name, BAD["private ip"])
+    repo.git("add", name)
+    result = repo.check(Mode.STAGED)
+    assert result.rc == 1
+    assert any(line.startswith("system info: ") for line in result.err)

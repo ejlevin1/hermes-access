@@ -9,9 +9,19 @@ from hac_tools.public_check.model import GitError, SourceLine
 from hac_tools.public_check.patterns import EXCLUDED
 from hac_tools.public_check.ports import CommandRunner
 
+DIFF_FORMAT = (
+    "-c",
+    "core.quotePath=false",
+    "-c",
+    "diff.noprefix=false",
+    "-c",
+    "diff.mnemonicPrefix=false",
+)
+DIFF_OPTS = ("--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/")
 PATHSPEC = ("--", ".", *(f":!{name}" for name in EXCLUDED))
 _HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 _GREP = re.compile(r"^(?P<file>.*?):(?P<line>\d+):(?P<text>.*)$")
+UNKNOWN_FILE = "<unparsed-file>"
 _SHA_PREFIX = re.compile(r"^[0-9a-f]{40,64}:")
 
 
@@ -24,6 +34,17 @@ def find_root(runner: CommandRunner, cwd: Path) -> Path:
     return Path(done.stdout.strip())
 
 
+def _header_path(target: str) -> str | None:
+    """File of a `+++ ` header; C-quoted names are decoded. None when it cannot be placed."""
+    if target.startswith('"') and target.endswith('"') and len(target) > 1:
+        try:
+            target = target[1:-1].encode("latin-1", "backslashreplace").decode("unicode_escape")
+            target = target.encode("latin-1").decode("utf-8", "replace")
+        except UnicodeError:
+            return None
+    return target[2:] if target.startswith("b/") else None
+
+
 def parse_added_lines(diff: str) -> list[SourceLine]:
     """Every added line of a `-U0` diff as (file, new line number, text)."""
     found: list[SourceLine] = []
@@ -34,14 +55,13 @@ def parse_added_lines(diff: str) -> list[SourceLine]:
         if raw.startswith("diff --git "):
             in_hunk, file = False, None
         elif in_hunk and raw.startswith("+"):
-            if file is not None:
-                found.append(SourceLine(file=file, line=number, text=raw[1:]))
+            found.append(SourceLine(file=file or UNKNOWN_FILE, line=number, text=raw[1:]))
             number += 1
         elif (hunk := _HUNK.match(raw)) is not None:
             in_hunk, number = True, int(hunk.group(1))
         elif not in_hunk and raw.startswith("+++ "):
             target = raw[4:]
-            file = target[2:] if target.startswith("b/") else None
+            file = _header_path(target)
     return found
 
 
@@ -71,12 +91,13 @@ class Git:
 
     def staged_added(self) -> list[SourceLine]:
         """Added lines of the staged diff."""
-        argv = ["git", "diff", "--cached", "-U0", "--no-color", "--diff-filter=ACMR", *PATHSPEC]
+        argv = ["git", *DIFF_FORMAT, "diff", "--cached", "-U0", *DIFF_OPTS]
+        argv += ["--diff-filter=ACMR", *PATHSPEC]
         return parse_added_lines(self._ok(argv))
 
     def range_added(self, revs: list[str]) -> list[SourceLine]:
         """Added lines of every commit in `revs` (already word-split)."""
-        argv = ["git", "log", "-p", "-U0", "--no-color", "--format=", *revs, *PATHSPEC]
+        argv = ["git", *DIFF_FORMAT, "log", "-p", "-U0", *DIFF_OPTS, "--format=", *revs, *PATHSPEC]
         return parse_added_lines(self._ok(argv))
 
     def tree_grep(self, patterns: list[str]) -> list[SourceLine]:
