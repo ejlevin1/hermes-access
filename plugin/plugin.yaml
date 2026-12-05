@@ -1,0 +1,26 @@
+name: hermes-access
+version: 0.1.0
+manifest_version: 2
+kind: standalone
+description: >-
+  Opt-in agent tools to inspect and change hermes-access (who may see or use which Hermes profiles, boards
+  and app features). Only profiles listed in tools.profiles of the access config get the tools; every write
+  needs a reason, defaults to dry_run and is audited as the agent.
+hooks: []
+provides_hooks: []
+provides_tools:
+  - access_show
+  - access_list
+  - access_check
+  - access_audit
+  - access_impact
+  - access_assign
+  - access_remove
+  - access_set_attr
+  - access_policy_add
+  - access_policy_enable
+  - access_policy_disable
+  - access_policy_remove
+  - access_app_register
+python_dependencies:
+  - "hermes-access-admin>=0.1,<0.2"
