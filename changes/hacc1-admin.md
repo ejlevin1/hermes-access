@@ -1,0 +1,1 @@
+- hermes-access-admin: SQLite store (WAL, one audited transaction per change, schema-version guard, 0600), Hermes inventory sync, offline manifest/policy/snapshot validation, policy tests that gate every change, impact reports, atomic 0600 snapshot publishing and `AdminService` with `doctor` and `audit`.
