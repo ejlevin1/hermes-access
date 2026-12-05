@@ -22,6 +22,7 @@ class EntityRecord:
     ref: EntityRef
     attrs: Mapping[str, CedarValue] = field(default_factory=dict[str, CedarValue])
     parents: tuple[EntityRef, ...] = ()
+    gone: bool = False
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -99,6 +100,7 @@ class ChangeResult:
     tests: tuple[PolicyTestResult, ...]
     generation: int | None
     applied: bool
+    published: bool = True
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -110,7 +112,7 @@ class AuditEntry:
     reason: str
     change: ChangeSet
     generation: int | None
-    outcome: Literal["applied", "rejected", "dry-run"]
+    outcome: Literal["applied", "rejected", "dry-run", "denied"]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -184,6 +186,7 @@ class ValidationIssue:
     code: str
     message: str
     subject: str | None = None
+    severity: Literal["error", "warning"] = "error"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -193,9 +196,23 @@ class ValidationReport:
     issues: tuple[ValidationIssue, ...] = ()
 
     @property
+    def errors(self) -> tuple[ValidationIssue, ...]:
+        """The blocking issues."""
+        return tuple(i for i in self.issues if i.severity == "error")
+
+    @property
+    def warnings(self) -> tuple[ValidationIssue, ...]:
+        """Issues that do not block (unknown profiles/boards)."""
+        return tuple(i for i in self.issues if i.severity == "warning")
+
+    @property
     def ok(self) -> bool:
-        """True when there are no issues."""
-        return not self.issues
+        """True when there are no blocking issues (warnings allowed)."""
+        return not self.errors
+
+    def messages(self) -> str:
+        """One line per blocking issue, ``subject: message``."""
+        return "; ".join(f"{i.subject}: {i.message}" if i.subject else i.message for i in self.errors)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -204,3 +221,24 @@ class InventoryItem:
 
     ref: EntityRef
     attrs: Mapping[str, CedarValue] = field(default_factory=dict[str, CedarValue])
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class StoreHealth:
+    """What ``doctor`` needs to know about the store without reading it all."""
+
+    path: str
+    generation: int
+    schema_version: int
+    code_version: int
+    writable: bool
+    mode_ok: bool
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SinkStatus:
+    """What ``doctor`` needs to know about one sink: its target, the published generation, file mode."""
+
+    name: str
+    generation: int | None
+    mode_ok: bool

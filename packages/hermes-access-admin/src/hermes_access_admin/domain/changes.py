@@ -68,6 +68,15 @@ class RemoveEntity:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class MarkGone:
+    """Mark an inventoried profile/board as gone from (or back in) the Hermes home; attrs are kept."""
+
+    op: Literal["mark_gone"] = "mark_gone"
+    entity: EntityRef
+    gone: bool = True
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class AddPolicy:
     """Add a policy (one Cedar statement). ``owner`` is ``admin`` or the app that registered it."""
 
@@ -117,6 +126,7 @@ ChangeOp: TypeAlias = Annotated[
     | UnsetAttr
     | UpsertEntity
     | RemoveEntity
+    | MarkGone
     | AddPolicy
     | SetPolicyEnabled
     | RemovePolicy
