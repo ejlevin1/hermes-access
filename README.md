@@ -39,7 +39,7 @@ Every applied change republishes the snapshot (`hermes-access publish` forces it
 from hermes_access_client import ActionRef, EntityRef, Request, from_config
 
 access = from_config(app="example-app")  # the only place that reads the environment
-groups = frozenset({"local:staff"})      # verified group ids of the caller (None = unknown)
+groups = frozenset({"local:staff"})  # verified group ids of the caller (None = unknown)
 
 # Roles (no Cedar): from the store's role index plus the groups of the verified token.
 if access.has_role("alice@example.com", groups, "household"):
