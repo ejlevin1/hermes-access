@@ -1,9 +1,23 @@
 """Repo tooling CLI (`./hacdev`). One subcommand per task; commands only parse and call plain delegates."""
 
+import os
+import pwd
+import sys
 from pathlib import Path
 from typing import Annotated
 
 import typer
+
+from hac_tools.public_check.check import run_public_check
+from hac_tools.public_check.fetcher import UrllibFetcher
+from hac_tools.public_check.install_gitleaks import (
+    InstallError,
+    append_github_path,
+    detect_target,
+    install_gitleaks,
+)
+from hac_tools.public_check.model import Mode, Request, Result
+from hac_tools.public_check.runner import SubprocessRunner
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
 
@@ -23,3 +37,82 @@ def run_where(*, args: list[str]) -> None:
 def where(args: Annotated[list[str] | None, typer.Argument()] = None) -> None:
     """Print the caller's working directory and the args received (entrypoint self-test)."""
     run_where(args=args or [])
+
+
+def run_public_check_cmd(*, request: Request) -> Result:
+    """Delegate: run public-check in the cwd (account home from the passwd db: Hermes overrides HOME)."""
+    return run_public_check(
+        request,
+        runner=SubprocessRunner(),
+        env=os.environ,
+        account_home=Path(pwd.getpwuid(os.getuid()).pw_dir),
+        cwd=Path.cwd(),
+    )
+
+
+def _selected_mode(
+    *, staged: bool, revs: str | None, everything: bool, history: bool, pre_push: bool
+) -> Mode:
+    chosen = [
+        mode
+        for mode, on in (
+            (Mode.STAGED, staged),
+            (Mode.RANGE, revs is not None),
+            (Mode.ALL, everything),
+            (Mode.HISTORY, history),
+            (Mode.PRE_PUSH, pre_push),
+        )
+        if on
+    ]
+    if len(chosen) > 1:
+        typer.echo("public-check: choose one of --staged, --range, --all, --history, --pre-push", err=True)
+        raise typer.Exit(2)
+    return chosen[0] if chosen else Mode.STAGED
+
+
+@app.command("public-check")
+def public_check(
+    staged: Annotated[bool, typer.Option("--staged", help="Scan the staged diff (default).")] = False,
+    range_: Annotated[str | None, typer.Option("--range", help="Scan `git log` REVS (word-split).")] = None,
+    all_: Annotated[bool, typer.Option("--all", help="Scan the tracked tree.")] = False,
+    history: Annotated[bool, typer.Option("--history", help="Scan every commit.")] = False,
+    pre_push: Annotated[
+        bool, typer.Option("--pre-push", help="Scan what git is about to push (stdin).")
+    ] = False,
+) -> None:
+    """Keep secrets and machine details out of this public repo."""
+    mode = _selected_mode(staged=staged, revs=range_, everything=all_, history=history, pre_push=pre_push)
+    stdin = sys.stdin.read() if mode is Mode.PRE_PUSH else ""
+    result = run_public_check_cmd(request=Request(mode=mode, revs=range_ or "", stdin=stdin))
+    for line in result.out:
+        typer.echo(line)
+    for line in result.err:
+        typer.echo(line, err=True)
+    raise typer.Exit(result.rc)
+
+
+def run_install_gitleaks(*, version: str, dest: Path, github_path: bool) -> Path:
+    """Delegate: install gitleaks into `dest`; with `github_path`, append it to $GITHUB_PATH."""
+    binary = install_gitleaks(UrllibFetcher(), detect_target(version), dest)
+    target_file = os.environ.get("GITHUB_PATH")
+    if github_path:
+        if not target_file:
+            msg = "install-gitleaks: --github-path needs GITHUB_PATH to be set"
+            raise InstallError(msg)
+        append_github_path(Path(target_file), dest)
+    return binary
+
+
+@app.command("install-gitleaks")
+def install_gitleaks_cmd(
+    version: Annotated[str, typer.Option("--version", help="gitleaks release, e.g. 8.30.1.")],
+    dest: Annotated[Path, typer.Option("--dest", help="Directory for the binary.")],
+    github_path: Annotated[bool, typer.Option("--github-path", help="Append DEST to $GITHUB_PATH.")] = False,
+) -> None:
+    """Download gitleaks, verify its sha256 and install it."""
+    try:
+        binary = run_install_gitleaks(version=version, dest=dest, github_path=github_path)
+    except InstallError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(1) from exc
+    typer.echo(f"install-gitleaks: installed {binary}")

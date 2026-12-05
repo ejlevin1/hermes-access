@@ -1,6 +1,8 @@
 # Run `lefthook install` once per clone.
 pre-commit:
   commands:
+    public-check:
+      run: ./hacdev public-check --staged
     shell-policy:
       run: uv run --no-config --script tools/check_shell_policy.py {staged_files}
     ruff-format:
@@ -9,3 +11,9 @@ pre-commit:
     ruff-check:
       glob: "*.py"
       run: uv run ruff check {staged_files}
+
+pre-push:
+  commands:
+    public-check:
+      use_stdin: true
+      run: ./hacdev public-check --pre-push
