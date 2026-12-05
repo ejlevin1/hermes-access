@@ -6,7 +6,7 @@ import inspect
 
 import hermes_access_client
 import pytest
-from hermes_access_client.adapters.cf_identity_groups import CfIdentityGroupSource
+from hermes_access_client.adapters.cf_identity_groups import CfAccessIdentityGroups
 from hermes_access_client.adapters.memory import FakeClock, MemorySnapshotSource, StaticGroupSource
 from hermes_access_client.adapters.system_clock import SystemClock
 from hermes_access_client.domain.errors import (
@@ -61,13 +61,10 @@ def test_system_clock_moves() -> None:
     assert SystemClock().now() > 0
 
 
-def test_stubs_name_the_client_lane() -> None:
-    calls = [
-        lambda: CfIdentityGroupSource(team_domain="example.com"),
-        lambda: MemorySnapshotSource().current(),
-        lambda: StaticGroupSource({}).groups_for("t", 0.0),
-        lambda: FakeClock().now(),
-    ]
-    for call in calls:
-        with pytest.raises(NotImplementedError, match="client lane"):
-            call()
+def test_memory_fakes_work() -> None:
+    clock = FakeClock(10.0)
+    clock.advance(5.0)
+    assert clock.now() == 15.0
+    assert MemorySnapshotSource().current() is None
+    assert not StaticGroupSource({}).groups_for("t", 0.0).ok
+    assert CfAccessIdentityGroups.__name__ == "CfAccessIdentityGroups"

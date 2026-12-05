@@ -1,10 +1,12 @@
 """``CedarEngine``: the real ``PolicyEngine`` over cedarpy (client and admin both decide through it).
 
-Per ``load`` the schema, the policy set and the non-user entities are parsed once. Users are kept aside: per
-request the engine adds the ``Hermes::User`` entity with its stored parents plus the request's verified groups
-(``groups=None`` = UNKNOWN: no group parents at all) and the app's extra entities, then batch-decides every
-request that shares that entity delta. Cedar names policies by position (``policyN``); the engine maps those
-back to the stored ids, so ``Decision.reasons`` are stored policy ids.
+Per ``load`` the schema, the policy set, the non-user entities and the full entity set are parsed once. When a
+request's groups are already among the principal's stored group parents (and it brings no extra entities) the
+precompiled full set decides. Otherwise the engine adds the smallest slice per request: the ``Hermes::User``
+entity with its stored parents plus the request's verified groups (``groups=None`` = UNKNOWN: no group parents
+at all) and the app's extra entities. Requests that share the same delta are batch-decided together.
+Cedar names policies by position (``policyN``); the engine maps those back to the stored ids, so
+``Decision.reasons`` are stored policy ids.
 """
 
 # cedarpy annotates some parameters as bare ``dict``; the unknowns stop at this adapter.
@@ -16,6 +18,7 @@ import json
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import cast
 
 import cedarpy
 
@@ -24,12 +27,13 @@ from hermes_access_client.domain.engine import CompiledPolicies
 from hermes_access_client.domain.errors import PolicyCompileError
 from hermes_access_client.domain.ids import user_id
 from hermes_access_client.domain.refs import GROUP_TYPE, USER_TYPE, Entity, EntityRef
-from hermes_access_client.domain.snapshot import CedarEntity, EntityUid, PolicyText
+from hermes_access_client.domain.snapshot import CedarEntity, PolicyText
 
 log = logging.getLogger(__name__)
 
-_DeltaKey = tuple[str, frozenset[str] | None, str]
-"""(principal id, groups or None, JSON of the extra entities): requests sharing it share one batch."""
+_DeltaKey = tuple[str, frozenset[str] | None, str, bool]
+"""(principal id, groups or None, JSON of the extra entities, precompiled): requests sharing it share one
+batch. ``precompiled`` means the stored entities already hold the request's group parents."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -37,7 +41,10 @@ class _CedarHandle:
     schema: cedarpy.Schema
     policy_set: cedarpy.PolicySet
     base: cedarpy.Entities
+    full: cedarpy.Entities
     users: dict[str, CedarEntity]
+    user_json: dict[str, dict[str, object]]
+    user_groups: dict[str, frozenset[str]]
     id_by_position: dict[str, str]
 
 
@@ -67,18 +74,24 @@ def _check_single_statements(policies: Sequence[PolicyText]) -> None:
             raise PolicyCompileError(f"policy {policy.id!r} must hold exactly one statement, found {count}")
 
 
-def _user_entity(handle: _CedarHandle, principal: str, groups: frozenset[str] | None) -> CedarEntity:
-    stored = handle.users.get(principal)
+def _user_json(handle: _CedarHandle, principal: str, groups: frozenset[str] | None) -> dict[str, object]:
+    """The user entity for one request: stored facts, parents = non-group parents + the allowed groups."""
+    stored: dict[str, object] | None = handle.user_json.get(principal)
     if stored is None:
-        stored = CedarEntity(
-            uid=EntityUid(type=USER_TYPE, id=principal), attrs={"email": principal, "attrs": []}, parents=()
-        )
-    parents = tuple(p for p in stored.parents if p.type != GROUP_TYPE)
+        uid = {"type": USER_TYPE, "id": principal}
+        stored = {"uid": uid, "attrs": {"email": principal, "attrs": []}, "parents": []}
+    parents = [p for p in cast("list[dict[str, str]]", stored["parents"]) if p["type"] != GROUP_TYPE]
     if groups is not None:
-        stored_groups = tuple(p for p in stored.parents if p.type == GROUP_TYPE)
-        extra = tuple(EntityUid(type=GROUP_TYPE, id=g) for g in sorted(groups))
-        parents = (*parents, *dict.fromkeys((*stored_groups, *extra)))
-    return stored.model_copy(update={"parents": parents})
+        stored_groups = handle.user_groups.get(principal, frozenset())
+        wanted = sorted(stored_groups | groups)
+        parents.extend({"type": GROUP_TYPE, "id": g} for g in wanted)
+    return {**stored, "parents": parents}
+
+
+def _extras_key(req: Request) -> str:
+    if not req.extra_entities:  # the common case: no JSON work at all
+        return "[]"
+    return json.dumps([_entity_json(e) for e in req.extra_entities], sort_keys=True)
 
 
 def _deny_all(count: int, error: str, generation: int) -> list[Decision]:
@@ -104,13 +117,20 @@ class CedarEngine:
             parsed_schema = cedarpy.Schema.from_str(schema)
             policy_set = cedarpy.PolicySet.from_str("\n".join(p.text for p in policies))
             base = cedarpy.Entities.from_json_str(json.dumps(others), parsed_schema)
+            everything = [e.model_dump(mode="json") for e in entities]
+            full = cedarpy.Entities.from_json_str(json.dumps(everything), parsed_schema)
         except ValueError as exc:
             raise PolicyCompileError(f"generation {generation} does not compile: {exc}") from exc
         handle = _CedarHandle(
             schema=parsed_schema,
             policy_set=policy_set,
             base=base,
+            full=full,
             users=users,
+            user_json={uid: e.model_dump(mode="json") for uid, e in users.items()},
+            user_groups={
+                uid: frozenset(p.id for p in e.parents if p.type == GROUP_TYPE) for uid, e in users.items()
+            },
             id_by_position={f"policy{i}": p.id for i, p in enumerate(policies)},
         )
         ids = tuple(p.id for p in policies)
@@ -124,8 +144,13 @@ class CedarEngine:
             raise PolicyCompileError("compiled policies were not built by CedarEngine")
         batches: dict[_DeltaKey, list[int]] = {}
         for index, req in enumerate(requests):
-            extras = json.dumps([_entity_json(e) for e in req.extra_entities], sort_keys=True)
-            key = (user_id(req.principal), req.groups, extras)
+            extras = _extras_key(req)
+            principal = user_id(req.principal)
+            stored = handle.user_groups.get(principal)
+            precompiled = (
+                stored is not None and req.groups is not None and extras == "[]" and req.groups <= stored
+            )
+            key = (principal, None if precompiled else req.groups, extras, precompiled)
             batches.setdefault(key, []).append(index)
         results: list[Decision | None] = [None] * len(requests)
         for key, indices in batches.items():
@@ -139,13 +164,20 @@ class CedarEngine:
     def _decide_batch(
         self, handle: _CedarHandle, generation: int, key: _DeltaKey, batch: list[Request]
     ) -> list[Decision]:
-        principal, groups, extras = key
-        delta: list[object] = [_user_entity(handle, principal, groups).model_dump(mode="json")]
-        delta.extend(json.loads(extras))
-        try:
-            entities = handle.base.with_added_json_str(json.dumps(delta), handle.schema)
-        except ValueError as exc:
-            return _deny_all(len(batch), f"request entities invalid: {exc}", generation)
+        principal, groups, extras, precompiled = key
+        if precompiled:
+            entities = handle.full
+        else:
+            base = handle.base
+            delta: list[object] = [_user_json(handle, principal, groups)]
+            if extras != "[]":
+                delta.extend(json.loads(extras))
+            # stored facts were validated at load; only app-supplied extras still need the schema
+            check = handle.schema if extras != "[]" else None
+            try:
+                entities = base.with_added_json_str(json.dumps(delta), check)
+            except ValueError as exc:
+                return _deny_all(len(batch), f"request entities invalid: {exc}", generation)
         cedar_requests = [
             {
                 "principal": {"type": USER_TYPE, "id": principal},
