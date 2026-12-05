@@ -1,5 +1,7 @@
 # hermes-access-admin
 
-Admin services for hermes-access: store, validation, impact reports, snapshot publishing, audit.
+The only writer for hermes-access: SQLite store, inventory sync, validation, policy tests, impact reports, snapshot
+publishing and audit, behind `AdminApi`. Used by the CLI and the Hermes plugin.
 
-Part of [hermes-access](https://github.com/ejlevin1/hermes-access). License: MIT.
+Documentation: see the [root README](../../README.md) and [architecture](../../docs/ARCHITECTURE.md).
+Part of hermes-access. License: MIT.

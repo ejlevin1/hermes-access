@@ -1,0 +1,40 @@
+{
+  "v": 1,
+  "app": "example-app",
+  "namespace": "ExampleApp",
+  "schema": "namespace ExampleApp {\n  entity Feature in [Hermes::Board] { name: String };\n  action \"feature.use\" appliesTo { principal: [Hermes::User], resource: [Feature], context: Hermes::Context };\n}\n",
+  "default_policies": [
+    {
+      "id": "example-app-staff-use-feature",
+      "text": "permit(principal in Hermes::Group::\"local:example-app-staff\", action == ExampleApp::Action::\"feature.use\", resource is ExampleApp::Feature);"
+    }
+  ],
+  "tests": [
+    {
+      "name": "staff group member may use the feature",
+      "principal": "alice@example.com",
+      "groups": [
+        "local:example-app-staff"
+      ],
+      "action": "ExampleApp::Action::\"feature.use\"",
+      "resource": "ExampleApp::Feature::\"export\"",
+      "context": {
+        "client": "web",
+        "app": "example-app"
+      },
+      "expect": "allow"
+    },
+    {
+      "name": "user without the group is denied",
+      "principal": "bob@example.com",
+      "groups": [],
+      "action": "ExampleApp::Action::\"feature.use\"",
+      "resource": "ExampleApp::Feature::\"export\"",
+      "context": {
+        "client": "web",
+        "app": "example-app"
+      },
+      "expect": "deny"
+    }
+  ]
+}
