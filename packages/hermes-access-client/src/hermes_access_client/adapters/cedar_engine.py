@@ -93,6 +93,12 @@ def _user_json(handle: _CedarHandle, principal: str, groups: frozenset[str] | No
     return {**stored, "parents": parents}
 
 
+def _extras_key(req: Request) -> str:
+    if not req.extra_entities:  # the common case: no JSON work at all
+        return "[]"
+    return json.dumps([_entity_json(e) for e in req.extra_entities], sort_keys=True)
+
+
 def _deny_all(count: int, error: str, generation: int) -> list[Decision]:
     return [Decision(allow=False, errors=(error,), generation=generation) for _ in range(count)]
 
@@ -151,7 +157,7 @@ class CedarEngine:
             raise PolicyCompileError("compiled policies were not built by CedarEngine")
         batches: dict[_DeltaKey, list[int]] = {}
         for index, req in enumerate(requests):
-            extras = json.dumps([_entity_json(e) for e in req.extra_entities], sort_keys=True)
+            extras = _extras_key(req)
             principal = user_id(req.principal)
             stored = handle.user_groups.get(principal)
             precompiled = (
@@ -176,7 +182,9 @@ class CedarEngine:
             entities = handle.full
         else:
             base = handle.base
-            delta: list[object] = [_user_json(handle, principal, groups), *json.loads(extras)]
+            delta: list[object] = [_user_json(handle, principal, groups)]
+            if extras != "[]":
+                delta.extend(json.loads(extras))
             if len(batch) == 1:  # the smallest slice: roles and groups plus just the one resource
                 base = handle.core
                 resource = handle.resources.get((batch[0].resource.type, batch[0].resource.id))
