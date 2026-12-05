@@ -1,0 +1,1 @@
+- hermes-access-cli: the `hermes-access` command (Typer) over `AdminApi`: config, sync, user/group/role, profile/board, policy (incl. test), app, check, validate (incl. offline manifest), impact, audit, publish, doctor, version; `--dry-run` never writes, `--format json`, exit codes 0/1/2, `config init` writes relative paths with mode 0600.
