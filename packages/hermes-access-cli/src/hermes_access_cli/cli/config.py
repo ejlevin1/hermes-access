@@ -1,0 +1,50 @@
+"""``config init|show|validate``."""
+
+import json
+from pathlib import Path
+from typing import Annotated
+
+import typer
+
+from hermes_access_cli.adapters.config_files import inspect_config, write_config
+from hermes_access_cli.cli.options import Format, FormatOpt
+from hermes_access_cli.cli.render import emit, jsonable, validation_text
+from hermes_access_cli.cli.state import EXIT_ERROR, cli_context, guarded
+
+config_app = typer.Typer(no_args_is_help=True, help="Create, show and validate the config file.")
+
+
+@config_app.command("init")
+@guarded
+def config_init(
+    ctx: typer.Context,
+    config: Annotated[Path | None, typer.Option("--config", help="Where to write the file.")] = None,
+    force: Annotated[bool, typer.Option("--force", help="Overwrite an existing file.")] = False,
+) -> None:
+    """Write a v1 config with relative paths (mode 0600)."""
+    cli = cli_context(ctx)
+    target = cli.runtime.config_target(config or cli.config)
+    write_config(target, force=force)
+    typer.echo(f"wrote {target}")
+
+
+@config_app.command("show")
+@guarded
+def config_show(ctx: typer.Context, fmt: FormatOpt = Format.text) -> None:
+    """Print the config with resolved absolute paths."""
+    cli = cli_context(ctx)
+    loaded = cli.runtime.load_config(cli.config)
+    data = {"config": str(loaded.path), "settings": jsonable(loaded.settings)}
+    emit(data, fmt, lambda d: f"config: {d['config']}\n" + json.dumps(d["settings"], indent=2))
+
+
+@config_app.command("validate")
+@guarded
+def config_validate(ctx: typer.Context, fmt: FormatOpt = Format.text) -> None:
+    """Check the config parses, its paths are writable and its mode is 0600."""
+    cli = cli_context(ctx)
+    loaded = cli.runtime.load_config(cli.config)
+    report = inspect_config(loaded.path, loaded.settings)
+    emit(report, fmt, validation_text)
+    if not report.ok:
+        raise typer.Exit(EXIT_ERROR)
