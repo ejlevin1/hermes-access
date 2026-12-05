@@ -89,7 +89,7 @@ def test_pre_push_new_branch_argv_is_three_items(tmp_path: Path) -> None:
     runner = FakeRunner()
     request = Request(mode=Mode.PRE_PUSH, stdin=f"r {A} r {Z}\n")
     result = run_public_check(request, runner=runner, env={"CI": "1"}, account_home=tmp_path, cwd=tmp_path)
-    log = next(c for c in runner.calls if c[:2] == ["git", "log"])
+    log = next(c for c in runner.calls if "log" in c[:8])
     assert log[log.index(A) : log.index(A) + 3] == [A, "--not", "--remotes"]
     assert result.rc == 0
 
