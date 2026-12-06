@@ -27,12 +27,16 @@ from hac_tools.public_check.install_gitleaks import (
     detect_target,
     install_gitleaks,
 )
-from hac_tools.public_check.model import Mode, Request, Result
+from hac_tools.public_check.model import CommandNotFoundError, Mode, Request, Result
 from hac_tools.public_check.runner import SubprocessRunner
 from hac_tools.release import ReleaseRequest, check_release
 from hac_tools.release_config import ReleaseConfigRequest, check_release_config
+from hac_tools.release_pr_lock import LockOutcome, ReleasePrLockRequest, release_pr_lock
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
+
+# typer.Option's overloads are partially unknown to basedpyright; a typed alias keeps strict mode clean.
+_option = cast("Callable[..., object]", typer.Option)
 
 
 @app.callback()
@@ -171,13 +175,32 @@ def release_config_check(
     typer.echo("release-config-check: ok")
 
 
+def run_release_pr_lock(*, request: ReleasePrLockRequest) -> LockOutcome:
+    """Delegate: re-lock the checked-out release PR branch and push uv.lock when it changed."""
+    try:
+        return release_pr_lock(request, SubprocessRunner())
+    except CommandNotFoundError as exc:
+        return LockOutcome(rc=1, err=(f"release-pr-lock: {exc}",))
+
+
+@app.command("release-pr-lock")
+def release_pr_lock_cmd(
+    branch: Annotated[str, _option("--branch", help="The release PR branch (release-please--*).")],
+    root: Annotated[Path, _option("--root", help="Repository root.")] = Path(),
+) -> None:
+    """Run `uv lock` on the release PR branch; commit and push only uv.lock when it changed."""
+    outcome = run_release_pr_lock(request=ReleasePrLockRequest(root=root, branch=branch))
+    for line in outcome.out:
+        typer.echo(line)
+    for line in outcome.err:
+        typer.echo(line, err=True)
+    raise typer.Exit(outcome.rc)
+
+
 portal_app = typer.Typer(
     no_args_is_help=True, add_completion=False, help="Portal deploy (docker compose + 1Password)."
 )
 app.add_typer(portal_app, name="portal")
-
-# typer.Option's overloads are partially unknown to basedpyright; a typed alias keeps strict mode clean.
-_option = cast("Callable[..., object]", typer.Option)
 
 _ENV_FILE = Annotated[Path, _option("--env-file", help="Env file with op:// references (repo-relative).")]
 _TOKEN_FILE = Annotated[

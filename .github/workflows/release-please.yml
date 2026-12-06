@@ -14,12 +14,34 @@ jobs:
     outputs:
       release_created: ${{ steps.rp.outputs.release_created }}
       tag_name: ${{ steps.rp.outputs.tag_name }}
+      prs_created: ${{ steps.rp.outputs.prs_created }}
+      pr: ${{ steps.rp.outputs.pr }}
     steps:
       - id: rp
         uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+  # release-please cannot regenerate uv.lock (its toml extra-file updater left the v0.1.4 release PR at 0.1.3).
+  # Whenever it creates or updates the release PR, re-lock on that branch and push uv.lock if it changed, with
+  # the same default token. A push with that token starts no workflow, so CI on the PR is still dispatched.
+  release-pr-lock:
+    needs: release-please
+    if: needs.release-please.outputs.prs_created == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ fromJSON(needs.release-please.outputs.pr).headBranchName }}
+          token: ${{ github.token }}
+          persist-credentials: true # the job pushes uv.lock back to the PR branch
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - run: ./hacdev release-pr-lock --branch "$BRANCH"
+        env:
+          BRANCH: ${{ fromJSON(needs.release-please.outputs.pr).headBranchName }}
 
   # A tag or Release made with the default token starts no `on: push: tags` workflow, but
   # workflow_dispatch is allowed: dispatch release.yml so the PyPI trusted publishers keep matching.

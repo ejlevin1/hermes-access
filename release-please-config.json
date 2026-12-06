@@ -29,11 +29,7 @@
         {"type": "generic", "path": "plugin/pyproject.toml"},
         {"type": "generic", "path": "packages/hermes-access-admin/pyproject.toml"},
         {"type": "generic", "path": "packages/hermes-access-cli/pyproject.toml"},
-        {"type": "generic", "path": "packages/hermes-access-client/pyproject.toml"},
-        {"type": "toml", "path": "uv.lock", "jsonpath": "$.package[?(@.name=='hermes-access-admin')].version"},
-        {"type": "toml", "path": "uv.lock", "jsonpath": "$.package[?(@.name=='hermes-access-cli')].version"},
-        {"type": "toml", "path": "uv.lock", "jsonpath": "$.package[?(@.name=='hermes-access-client')].version"},
-        {"type": "toml", "path": "uv.lock", "jsonpath": "$.package[?(@.name=='hermes-access-plugin')].version"}
+        {"type": "generic", "path": "packages/hermes-access-client/pyproject.toml"}
       ]
     }
   }
