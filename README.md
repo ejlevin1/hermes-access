@@ -70,6 +70,8 @@ Hermes action first, then the app's own (see [the spike](docs/spikes/cedar-names
 - [Architecture](docs/ARCHITECTURE.md): roles, packages, ports and adapters, the hot path, data flow.
 - [Snapshot v1](docs/snapshot-v1.md) and [Manifest v1](docs/manifest-v1.md): the two file formats
   (JSON Schemas in [`schemas/`](schemas/)).
+- [HTTP API](docs/api.md) for the login portal, and [ownership, users and Default roles](docs/ownership.md).
+- [Manifest v2](docs/manifest-v2.md): roles and a launcher link (v1 still accepted).
 - [Config](docs/config.md): every setting, search order, path rules.
 - [CLI](docs/cli.md) and [plugin](docs/plugin.md) reference.
 - [Security model](docs/SECURITY.md) and how to report a vulnerability.

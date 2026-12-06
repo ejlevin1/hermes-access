@@ -37,6 +37,28 @@ raises.
 | `access_policy_enable` / `access_policy_disable` / `access_policy_remove` | write | Change a stored policy. |
 | `access_app_register` | write | Register or update an app from a [manifest](manifest-v1.md). |
 
+### User, link and grant tools
+
+| Tool | Kind | Purpose |
+| --- | --- | --- |
+| `access_users` | read | One user's view, or all users (state, roles, groups). |
+| `access_links` | read | The links one user sees, or all links. |
+| `access_default_roles` | read | The Default roles. |
+| `access_grant` | write | One permit/forbid statement (`resource` omitted = any of `resource_type`). |
+| `access_link_upsert` / `access_link_remove` | write | Landing links (`roles` empty = everyone). |
+| `access_user_state` | write | Set a user's state (`invited`, `active`, `disabled`). |
+| `access_default_roles_set` / `access_default_roles_apply` | write | Replace the Default roles; apply them to every non-disabled user. |
+
+These follow the same `reason` / `dry_run` rules and the [ownership](ownership.md) rules; an agent never overrides
+ownership.
+
+## The HTTP API
+
+Besides tools, the plugin serves the portal's [`/access/v1` API](api.md) on the gateway, configured by
+[`hermes-access-api.yaml`](config.md#the-api-config-hermes-access-apiyaml). The API is independent of
+`tools.profiles` but needs the plugin **enabled in the default profile** (the one that owns the gateway listener);
+routes change only with a gateway restart. A failure to set it up logs one warning and the tools still register.
+
 ## Writes: `reason` and `dry_run`
 
 Every write tool requires a non-empty `reason` (recorded in the audit log) and takes `dry_run`, which **defaults to

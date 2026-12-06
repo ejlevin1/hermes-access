@@ -43,6 +43,13 @@ The Redis pair is reserved: `snapshot.sinks`/`snapshot.source` already accept `k
 adapter ships in 0.1 (see [snapshot-v1.md](snapshot-v1.md#future-redis-layout)). Every source/sink must pass the shared
 contract kit in the client's tests.
 
+## Users, ownership and the portal
+
+Beyond the snapshot, the admin owns users (state, first/last seen), Default roles, landing links and an owner on every
+role, policy, link and edge; see [ownership.md](ownership.md). The plugin also serves the portal's HTTP API
+([api.md](api.md)) through the same admin, the only writer. The snapshot v1 shape does not change: disabled users are
+simply left out of it.
+
 ## The hot path
 
 `AccessClient.is_authorized` and `allowed` run entirely in memory:

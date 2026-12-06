@@ -2,7 +2,8 @@
 
 `hermes-access [--config PATH] <command>`. Install with `uv tool install hermes-access-cli`. `--config` selects the
 [config file](config.md). Commands that read output accept `--format text|json`; every write accepts `--dry-run`
-(report impact and policy tests, write nothing) and `--reason TEXT` (kept in the audit log). Writes are made as
+(report impact and policy tests, write nothing) and `--reason TEXT` (kept in the audit log). Writes also take `--override-owner REASON`, the audited break-glass for
+rows another owner manages ([ownership.md](ownership.md)). Writes are made as
 actor `cli:<os user>`.
 
 ## Exit codes
@@ -33,6 +34,13 @@ Errors print one `error: ...` line on stderr.
 | `policy add ID (--file F \| --text T) [--owner O]` | `hermes-access policy add household-view --file household.cedar --dry-run` (`--owner` is `admin` or `app:<registered app>`) |
 | `policy enable\|disable\|remove ID` | `hermes-access policy disable household-view --reason "paused"` |
 | `policy test [--id ID]` | `hermes-access policy test` runs the apps' manifest tests; exit 1 if one fails. |
+| `user state EMAIL invited\|active\|disabled` | `hermes-access user state bob@example.com disabled --reason "left"` (disabled = denied on the next check) |
+| `user provision EMAIL [--name N] [--invited]` | `hermes-access user provision bob@example.com --invited` |
+| `defaults show` / `set [ROLE]...` / `apply-all` | `hermes-access defaults set household` (applied once per new user, not retroactive); `apply-all` adds missing default edges to every non-disabled user |
+| `link list` / `add ID --title T --url U [--icon I] [--description D] [--role R]... [--position N]` / `remove ID` | `hermes-access link add wiki --title Wiki --url https://wiki.example.com/ --role household` (no `--role` = everyone) |
+| `grant add --principal user:EMAIL\|group:ID\|role:ID --action A (--profile P \| --board B \| --any-profile \| --any-board) [--forbid] [--id ID]` | `hermes-access grant add --principal role:household --action profile.view --profile household` |
+| `entra sync EMAIL [--group ID=NAME]...` | `hermes-access entra sync alice@example.com --group 00000000-0000-0000-0000-000000000001=Staff` (no `--group` clears) |
+| `config validate-api [PATH]` | Checks `hermes-access-api.yaml` parses and is mode 0600; never reads the token. |
 | `app register MANIFEST` | `hermes-access app register examples/manifests/example-app.json --dry-run` |
 | `app list` / `show NAME` / `remove NAME` | `hermes-access app remove example-app --reason "retired"` (also removes its policies) |
 | `check EMAIL ACTION RESOURCE [--group G] [--groups-unknown] [--ctx k=v]` | `hermes-access check alice@example.com profile.view profile:household --group local:staff` |
@@ -52,4 +60,5 @@ Notes:
   `profile:assistant`. `check` always adds context `client=cli` and `app=hermes-access`.
 - A user id is a lower-case email; a group id is an Entra GUID or `local:<name>`.
 - `impact` takes a JSON/YAML `ChangeSet` (the same model the admin applies).
+- `app register` takes a [manifest v1](manifest-v1.md) or [v2](manifest-v2.md) file.
 - Every applied change republishes the snapshot; `publish` forces it.

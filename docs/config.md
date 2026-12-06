@@ -40,6 +40,30 @@ place the client reads the environment.
   `HOME`; `HERMES_REAL_HOME` points at the real one.
 - Write no absolute machine paths in files you share.
 
+## The API config: `hermes-access-api.yaml`
+
+The [HTTP API](api.md) has its own file, so the access config schema stays unchanged for older clients. Example:
+[`examples/hermes-access-api.example.yaml`](../examples/hermes-access-api.example.yaml). Check it with
+`hermes-access config validate-api [PATH]`. The file is `$HERMES_ACCESS_API_CONFIG` or, when unset,
+`hermes-access-api.yaml` next to the resolved access config. Missing or `enabled: false` means no routes. A change
+needs a gateway restart.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `v` | `1` | Version. |
+| `enabled` | `false` | Serve the routes. Requires `cf_access`. |
+| `token_env` | `HERMES_ACCESS_PORTAL_TOKEN` | The NAME of the secret holding the portal token. |
+| `cf_access.team_domain` | required | `https://<team>.cloudflareaccess.com` (JWT `iss` and JWKS host). |
+| `cf_access.portal_aud` / `admin_aud` | required | AUD tags of the portal and admin applications. |
+| `cf_access.jwks_ttl_seconds` | `3600` | JWKS cache lifetime (60 to 86400). |
+| `limits.max_body_bytes` | `65536` | Request body cap (1024 to 1048576). |
+| `limits.per_user_per_minute` | `60` | Per-user rate limit. |
+| `limits.failed_auth_per_minute` | `20` | Failed-authentication limit. |
+
+The **portal token is never written in a file**: it is read at request time from the Hermes secret source (the
+request's secret scope inside Hermes, the process environment outside it) under the name in `token_env`. The file
+is mode 0600 like the others.
+
 ## Permissions and secrets
 
 - The config file, the store and the published snapshot are mode **0600**. `config init` writes 0600;
