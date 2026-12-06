@@ -25,6 +25,7 @@ class ReleaseRequest:
     tag: str
     dist: Path
     plugin_yaml: Path
+    version_file: Path | None = None  # release-please `simple` version.txt, checked when it exists
 
 
 def version_key(text: str) -> VersionKey | None:
@@ -101,10 +102,23 @@ def _plugin_problems(version: str, plugin_yaml: Path) -> list[str]:
     return problems + _dependency_problems(version, deps)
 
 
+def _version_file_problems(version: str, version_file: Path | None) -> list[str]:
+    if version_file is None or not version_file.is_file():
+        return []
+    text = version_file.read_text(encoding="utf-8").strip()
+    if text != version:
+        return [f"version file: {version_file} holds {text!r} != tag version {version!r}"]
+    return []
+
+
 def check_release(request: ReleaseRequest) -> list[str]:
     """All problems found (empty list = release is consistent)."""
     match = TAG_RE.match(request.tag)
     if match is None:
         return [f"tag: {request.tag!r} does not match vX.Y.Z[a|b|rc N]"]
     version = match.group("version")
-    return _dist_problems(version, request.dist) + _plugin_problems(version, request.plugin_yaml)
+    return (
+        _dist_problems(version, request.dist)
+        + _plugin_problems(version, request.plugin_yaml)
+        + _version_file_problems(version, request.version_file)
+    )
