@@ -13,14 +13,14 @@ test("docs screenshots: landing, users, change preview", async ({ page, signIn }
   await signIn({ email: ALICE });
   await page.goto("/");
   await expect(page.getByRole("link", { name: /Ops board/ })).toBeVisible();
-  await page.screenshot({ path: out("landing") });
+  await page.screenshot({ path: out("landing"), animations: "disabled" });
   await page.goto("/admin/users");
   await expect(page.getByRole("button", { name: "Open bob@example.com" })).toBeVisible();
-  await page.screenshot({ path: out("users") });
+  await page.screenshot({ path: out("users"), animations: "disabled" });
   await page.getByRole("button", { name: "Open bob@example.com" }).click();
   await page.getByRole("button", { name: "Remove role household" }).click();
   const dialog = changeDialog(page);
   await expect(dialog.getByRole("heading", { name: "Loses access (1)" })).toBeVisible();
   await dialog.getByRole("textbox", { name: "Reason" }).fill("Bob left the household");
-  await page.screenshot({ path: out("change-preview") });
+  await page.screenshot({ path: out("change-preview"), animations: "disabled" });
 });

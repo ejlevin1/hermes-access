@@ -22,6 +22,7 @@ from typing import Annotated, Any, Final
 import uvicorn
 from fastapi import Depends, FastAPI, Header, Query, Request
 from fastapi.responses import JSONResponse
+from hermes_access_client.domain.ids import user_id
 
 HERE: Final = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
@@ -79,7 +80,7 @@ def identity(world: World, authorization: str | None, jwt: str | None) -> tuple[
     kinds = [k for k, v in AUDS.items() if isinstance(auds, list) and v in auds]
     if not kinds:
         raise ApiError(401, "jwt_invalid", "the sign-in token is for another application")
-    return str(claims.get("email", "")).lower(), "admin" if "admin" in kinds else "portal"
+    return user_id(str(claims.get("email", ""))), "admin" if "admin" in kinds else "portal"
 
 
 def who(
@@ -144,9 +145,9 @@ def gateway_app(world: World) -> FastAPI:  # noqa: C901 - one flat route table
 
     @app.get("/access/v1/admin/users/{email}")
     async def one_user(email: str, _: AdminDep) -> dict[str, Any]:  # pyright: ignore[reportUnusedFunction]
-        if email.lower() not in store.data["users"]:
+        if user_id(email) not in store.data["users"]:
             raise ApiError(404, "not_found", f"unknown user {email}")
-        return store.user_body(email.lower())
+        return store.user_body(user_id(email))
 
     @app.get("/access/v1/admin/roles")
     async def roles(_: AdminDep) -> dict[str, Any]:  # pyright: ignore[reportUnusedFunction]
@@ -185,7 +186,7 @@ def gateway_app(world: World) -> FastAPI:  # noqa: C901 - one flat route table
 
     @app.post("/access/v1/admin/check")
     async def check(_: AdminDep, body: dict[str, Any]) -> dict[str, Any]:  # pyright: ignore[reportUnusedFunction]
-        email = str(body["email"]).lower()
+        email = user_id(str(body["email"]))
         res = body["resource"]
         allow = (email, body["action"], res["type"], res["id"]) in store.decisions()
         ids = ["household-main"] if allow else []
@@ -262,7 +263,7 @@ def idp_app(world: World) -> FastAPI:  # noqa: C901 - one flat route table
 
     @app.get("/graph/users/{email}/transitiveMemberOf/microsoft.graph.group")
     async def member_of(email: str) -> JSONResponse:  # pyright: ignore[reportUnusedFunction]
-        rows = GRAPH_GROUPS.get(email.lower())
+        rows = GRAPH_GROUPS.get(user_id(email))
         if rows is None:
             return JSONResponse({"error": {"code": "Request_ResourceNotFound"}}, status_code=404)
         return JSONResponse({"value": rows})

@@ -1,4 +1,4 @@
-import { heading, ALICE, BOB, CAROL, ERIN, expect, expectStacked, test } from "./fixtures";
+import { heading, ALICE, BOB, CAROL, ERIN, expect, test } from "./fixtures";
 
 test("landing: cards for a user with links", async ({ page, signIn, shot }) => {
   await signIn({ email: BOB });
@@ -76,5 +76,4 @@ test("landing: stays inside the viewport", async ({ page, signIn }) => {
   await page.goto("/");
   await expect(page.getByRole("link", { name: /Ops board/ })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await expectStacked(page).catch(() => undefined);
 });

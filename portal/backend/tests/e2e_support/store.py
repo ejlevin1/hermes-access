@@ -6,6 +6,8 @@ import copy
 from dataclasses import dataclass, field
 from typing import Any, Final
 
+from hermes_access_client.domain.ids import user_id
+
 Json = dict[str, Any]
 SEEN: Final = "2026-01-01T00:00:00Z"
 APP_OWNER: Final = "app:example-app"
@@ -312,13 +314,13 @@ class Store:
         }
 
     def _op_provision_user(self, op: Json) -> None:
-        email = op["email"].strip().lower()
+        email = user_id(op["email"])
         if email in self.data["users"]:
             raise StoreError(409, "conflict", f"{email} already exists")
         self.data["users"][email] = {"name": op.get("name"), "state": "invited", "roles": []}
 
     def _op_set_user_state(self, op: Json) -> None:
-        email = op["email"].strip().lower()
+        email = user_id(op["email"])
         if email not in self.data["users"]:
             raise StoreError(404, "not_found", f"unknown user {email}")
         self.data["users"][email]["state"] = op["state"]
