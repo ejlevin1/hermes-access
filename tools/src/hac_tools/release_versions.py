@@ -2,7 +2,9 @@
 
 All packages ship at ONE version (one release-please root package, one tag). Each package's own version and
 every dependency between them is an exact `==<manifest version>` pin carrying `# x-release-please-version`,
-and every file holding one is a release-please extra-file, so one release PR bumps them all together.
+and every file holding one is a release-please extra-file, so one release PR bumps them all together. uv.lock
+is not an extra-file: the `release-pr-lock` job in release-please.yml re-locks the release PR branch, and this
+check keeps the locked workspace versions equal to the manifest on main.
 """
 
 import re
@@ -41,11 +43,6 @@ class Member:
 def normalize(name: str) -> str:
     """PEP 503 name normalization."""
     return re.sub(r"[-_.]+", "-", name).lower()
-
-
-def lockstep_uv_lock_entry(name: str) -> JsonMap:
-    """The release-please extra-file that bumps package `name`'s version in uv.lock."""
-    return {"type": "toml", "path": UV_LOCK, "jsonpath": f"$.package[?(@.name=='{name}')].version"}
 
 
 def _read(path: Path, rel: str) -> str:
@@ -169,16 +166,15 @@ def _extra_file_problems(extra: list[object], members: list[Member]) -> list[str
         f"release-config: {rel}: extra-files lacks {{type: generic, path: {path}}}"
         for path in sorted(want_generic - generic)
     ]
-    problems += [
-        f"release-config: {rel}: extra-files lacks the uv.lock version entry for {m.name}"
-        for m in members
-        if lockstep_uv_lock_entry(m.name) not in extra
-    ]
-    known = [
-        *({"type": "generic", "path": p} for p in want_generic),
-        *(lockstep_uv_lock_entry(m.name) for m in members),
-    ]
-    problems += [f"release-config: {rel}: unexpected extra-files entry {e}" for e in extra if e not in known]
+    known = [{"type": "generic", "path": p} for p in want_generic]
+    for entry in extra:
+        if _table(entry).get("path") == UV_LOCK:
+            problems.append(
+                f"release-config: {rel}: {UV_LOCK} must not be an extra-file"
+                " (release-please does not apply it; the release-pr-lock job re-locks the release PR)"
+            )
+        elif entry not in known:
+            problems.append(f"release-config: {rel}: unexpected extra-files entry {entry}")
     return problems
 
 

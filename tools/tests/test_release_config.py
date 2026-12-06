@@ -10,7 +10,7 @@ from typing import cast
 import pytest
 from hac_tools.cli import app
 from hac_tools.release_config import ReleaseConfigRequest, check_release_config
-from hac_tools.release_versions import lockstep_uv_lock_entry, workspace_members
+from hac_tools.release_versions import workspace_members
 from typer.testing import CliRunner
 
 REPO = Path(__file__).resolve().parents[2]
@@ -321,13 +321,77 @@ def test_member_pyproject_extra_file_must_be_generic(tree: Path, rel: str) -> No
     assert f"release-config: {CONFIG}: unexpected extra-files entry {rel}" in found
 
 
-@pytest.mark.parametrize(
-    "name", ["hermes-access-admin", "hermes-access-cli", "hermes-access-client", "hermes-access-plugin"]
-)
-def test_uv_lock_entry_missing(tree: Path, name: str) -> None:
-    drop_extra_file(tree, lockstep_uv_lock_entry(name))
-    assert f"release-config: {CONFIG}: extra-files lacks the uv.lock version entry for {name}" in problems(
+PACKAGES = ("hermes-access-admin", "hermes-access-cli", "hermes-access-client", "hermes-access-plugin")
+PLEASE = f"{WORKFLOWS}/release-please.yml"
+
+
+@pytest.mark.parametrize("name", PACKAGES)
+def test_uv_lock_extra_file_rejected(tree: Path, name: str) -> None:
+    """The v0.1.4 release PR: release-please did not apply these, so the lock stayed at the old version."""
+    entry = {"type": "toml", "path": "uv.lock", "jsonpath": f"$.package[?(@.name=='{name}')].version"}
+
+    def add(data: dict[str, object]) -> None:
+        cast("dict[str, dict[str, list[object]]]", data["packages"])["."]["extra-files"].append(entry)
+
+    edit_json(tree, CONFIG, add)
+    assert problems(tree) == [
+        f"release-config: {CONFIG}: uv.lock must not be an extra-file (release-please does not apply it;"
+        " the release-pr-lock job re-locks the release PR)"
+    ]
+
+
+def edit_lock_job(root: Path, old: str, new: str) -> None:
+    path = root / PLEASE
+    head, marker, tail = path.read_text().partition("  release-pr-lock:")
+    assert marker, "release-pr-lock job"
+    assert old in tail, old
+    path.write_text(head + marker + tail.replace(old, new, 1))
+
+
+def test_lock_job_missing(tree: Path) -> None:
+    edit(tree, PLEASE, "  release-pr-lock:", "  something-else:")
+    assert f"release-config: {PLEASE}: no `release-pr-lock` job re-locking uv.lock on the release PR" in (
+        problems(tree)
+    )
+
+
+def test_lock_job_not_conditioned_on_prs_created(tree: Path) -> None:
+    edit_lock_job(tree, "needs.release-please.outputs.prs_created == 'true'", "always()")
+    assert f"release-config: {PLEASE}: release-pr-lock job is not conditioned on prs_created" in problems(
         tree
+    )
+
+
+def test_lock_job_must_need_release_please(tree: Path) -> None:
+    edit_lock_job(tree, "    needs: release-please\n", "")
+    assert f"release-config: {PLEASE}: release-pr-lock job must need the release-please job" in problems(tree)
+
+
+def test_lock_job_needs_as_list(tree: Path) -> None:
+    edit_lock_job(tree, "    needs: release-please\n", "    needs: [release-please]\n")
+    assert problems(tree) == []
+
+
+def test_lock_job_does_not_run_the_command(tree: Path) -> None:
+    edit_lock_job(tree, "./hacdev release-pr-lock", "uv lock && echo")
+    assert (
+        f"release-config: {PLEASE}: release-pr-lock job does not run `./hacdev release-pr-lock`"
+        in problems(tree)
+    )
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("      contents: write\n", "      contents: write\n      pull-requests: write\n"),
+        ("      contents: write\n", "      contents: read\n"),
+    ],
+)
+def test_lock_job_permissions_exact(tree: Path, old: str, new: str) -> None:
+    edit_lock_job(tree, old, new)
+    assert any(
+        p.startswith(f"release-config: {PLEASE}: release-pr-lock permissions must be exactly contents: write")
+        for p in problems(tree)
     )
 
 
@@ -351,26 +415,35 @@ def test_every_workspace_member_is_checked(tree: Path) -> None:
 
 
 def simulate_release_please_bump(root: Path, new: str) -> None:
-    """What the release PR does: generic extra-files rewrite annotated lines; toml ones set the jsonpath."""
+    """What release-please writes on the release PR: generic extra-files rewrite annotated lines."""
     for entry in extra_files(root):
+        assert entry["type"] == "generic", entry
         path = root / entry["path"]
-        text = path.read_text()
-        if entry["type"] == "generic":
-            text = "\n".join(
+        path.write_text(
+            "\n".join(
                 re.sub(r"\d+\.\d+\.\d+", new, ln) if "x-release-please-version" in ln else ln
-                for ln in text.split("\n")
+                for ln in path.read_text().split("\n")
             )
-        else:
-            name = re.search(r"@\.name=='([^']+)'", entry["jsonpath"])
-            assert name is not None
-            text = re.sub(rf'(name = "{name.group(1)}"\nversion = )"[^"]+"', rf'\g<1>"{new}"', text)
-        path.write_text(text)
+        )
     edit(root, ".release-please-manifest.json", manifest_version(root), new)
 
 
+def simulate_release_pr_lock(root: Path, new: str) -> None:
+    """What `uv lock` in the release-pr-lock job does to the workspace members' locked versions."""
+    text = (root / "uv.lock").read_text()
+    for name in PACKAGES:
+        text = re.sub(rf'(name = "{name}"\nversion = )"[^"]+"', rf'\g<1>"{new}"', text)
+    (root / "uv.lock").write_text(text)
+
+
 def test_one_release_bumps_every_version_and_pin_together(tree: Path) -> None:
-    new = other_version(manifest_version(tree))
+    old = manifest_version(tree)
+    new = other_version(old)
     simulate_release_please_bump(tree, new)
+    assert problems(tree) == [
+        f"release-config: uv.lock: {name} is locked at {old} != manifest version {new}" for name in PACKAGES
+    ]
+    simulate_release_pr_lock(tree, new)
     assert problems(tree) == []
     for rel in MEMBERS:
         assert member_version_line(tree, rel).split('"')[1] == new

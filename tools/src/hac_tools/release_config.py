@@ -19,6 +19,8 @@ PUBLISH_ENVIRONMENTS = {
     "publish-cli": "pypi-cli",
 }
 _DISPATCH_RE = re.compile(r"\bgh\s+workflow\s+run\s+release\.yml\b")
+_LOCK_RE = re.compile(r"(^|\s)\./hacdev\s+release-pr-lock\b")
+LOCK_JOB = "release-pr-lock"
 
 JsonMap = dict[str, object]
 
@@ -39,6 +41,7 @@ class JobFacts:
     permissions: dict[str, str]
     runs: tuple[str, ...]
     condition: str
+    needs: tuple[str, ...]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -97,6 +100,13 @@ def _str_map(value: object) -> dict[str, str]:
     return {str(k): str(v) for k, v in _mapping(value).items()}
 
 
+def _names(value: object) -> tuple[str, ...]:
+    """A `needs:` value (one job name or a list of them) as a tuple."""
+    if isinstance(value, list):
+        return tuple(str(v) for v in cast("list[object]", value))
+    return () if value is None else (str(value),)
+
+
 def _job_facts(name: str, raw: object) -> JobFacts:
     job = _mapping(raw)
     env = job.get("environment")
@@ -110,6 +120,7 @@ def _job_facts(name: str, raw: object) -> JobFacts:
         permissions=_str_map(job.get("permissions")),
         runs=runs,
         condition=str(job.get("if", "")),
+        needs=_names(job.get("needs")),
     )
 
 
@@ -168,11 +179,31 @@ def _extra_files(config: JsonMap) -> list[object]:
     return cast("list[object]", extra) if isinstance(extra, list) else []
 
 
+def _lock_problems(facts: WorkflowFacts, rel: str) -> list[str]:
+    """The job that re-locks uv.lock on the release PR (release-please's toml updater does not)."""
+    lock = facts.jobs.get(LOCK_JOB)
+    if lock is None:
+        return [f"release-config: {rel}: no `{LOCK_JOB}` job re-locking uv.lock on the release PR"]
+    problems: list[str] = []
+    if "release-please" not in lock.needs:
+        problems.append(f"release-config: {rel}: {LOCK_JOB} job must need the release-please job")
+    if "prs_created" not in lock.condition:
+        problems.append(f"release-config: {rel}: {LOCK_JOB} job is not conditioned on prs_created")
+    if not any(_LOCK_RE.search(run) for run in lock.runs):
+        problems.append(f"release-config: {rel}: {LOCK_JOB} job does not run `./hacdev release-pr-lock`")
+    if lock.permissions != {"contents": "write"}:
+        problems.append(
+            f"release-config: {rel}: {LOCK_JOB} permissions must be exactly contents: write, "
+            f"found {lock.permissions}"
+        )
+    return problems
+
+
 def _please_problems(facts: WorkflowFacts, rel: str) -> list[str]:
     publish = facts.jobs.get("publish")
+    problems = _lock_problems(facts, rel)
     if publish is None:
-        return [f"release-config: {rel}: no `publish` job dispatching release.yml"]
-    problems: list[str] = []
+        return [*problems, f"release-config: {rel}: no `publish` job dispatching release.yml"]
     if not any(_DISPATCH_RE.search(run) for run in publish.runs):
         problems.append(f"release-config: {rel}: publish job does not run `gh workflow run release.yml`")
     if "release_created" not in publish.condition:
