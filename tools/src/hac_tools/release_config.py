@@ -53,6 +53,10 @@ class _Problem(Exception):  # noqa: N818 - a one-line report, not an error condi
     """A file that cannot be read or parsed; the message is the problem line."""
 
 
+def _env_name(value: object) -> str | None:
+    return None if value is None else str(value)
+
+
 def _mapping(value: object) -> JsonMap:
     return cast("JsonMap", value) if isinstance(value, dict) else {}
 
@@ -96,7 +100,7 @@ def _str_map(value: object) -> dict[str, str]:
 def _job_facts(name: str, raw: object) -> JobFacts:
     job = _mapping(raw)
     env = job.get("environment")
-    env_name = env if isinstance(env, str) else cast("str | None", _mapping(env).get("name"))
+    env_name = env if isinstance(env, str) else _env_name(_mapping(env).get("name"))
     steps = job.get("steps")
     step_list = cast("list[object]", steps) if isinstance(steps, list) else []
     runs = tuple(str(_mapping(s)["run"]) for s in step_list if "run" in _mapping(s))
@@ -209,8 +213,7 @@ def _uses_problems(facts: WorkflowFacts, rel: str) -> list[str]:
     ]
 
 
-def _workflow_problems(root: Path, manifest_version: str) -> list[str]:
-    del manifest_version
+def _workflow_problems(root: Path) -> list[str]:
     wf_dir = root / ".github" / "workflows"
     problems: list[str] = []
     for path in sorted(wf_dir.glob("*.y*ml")):
@@ -243,7 +246,7 @@ def check_release_config(request: ReleaseConfigRequest) -> list[str]:
             problems.append("release-config: .release-please-manifest.json: must hold only the `.` package")
         problems += _config_problems(config)
         problems += _plugin_problems(root, version)
-        problems += _workflow_problems(root, version)
+        problems += _workflow_problems(root)
     except _Problem as exc:
         return [str(exc)]
     return problems

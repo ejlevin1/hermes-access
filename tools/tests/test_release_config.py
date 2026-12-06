@@ -26,7 +26,7 @@ SETUP_UV = "astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d"
 
 @pytest.fixture
 def tree(tmp_path: Path) -> Path:
-    """A copy of the real wiring files, ."""
+    """A copy of the real wiring files."""
     for rel in FILES:
         dest = tmp_path / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -45,6 +45,17 @@ def edit(root: Path, rel: str, old: str, new: str) -> None:
     path.write_text(text.replace(old, new, 1))
 
 
+def manifest_version(root: Path) -> str:
+    data = cast("dict[str, str]", json.loads((root / ".release-please-manifest.json").read_text()))
+    return data["."]
+
+
+def other_version(version: str) -> str:
+    """A different X.Y.Z than `version` (patch bumped)."""
+    major, minor, patch = (int(part) for part in version.split("."))
+    return f"{major}.{minor}.{patch + 1}"
+
+
 def edit_json(root: Path, rel: str, change: Callable[[dict[str, object]], None]) -> None:
     path = root / rel
     data = cast("dict[str, object]", json.loads(path.read_text()))
@@ -61,13 +72,21 @@ def test_copy_passes(tree: Path) -> None:
 
 
 def test_manifest_plugin_version_drift(tree: Path) -> None:
-    edit(tree, ".release-please-manifest.json", "0.1.1", "0.2.0")
-    assert any("version 0.1.1 != manifest version 0.2.0" in p for p in problems(tree))
+    current = manifest_version(tree)
+    other = other_version(current)
+    edit(tree, ".release-please-manifest.json", current, other)
+    assert any(f"version {current} != manifest version {other}" in p for p in problems(tree))
 
 
 def test_admin_range_excludes_version(tree: Path) -> None:
-    edit(tree, "plugin/plugin.yaml", "hermes-access-admin>=0.1.0,<0.2.0", "hermes-access-admin>=0.2.0,<0.3.0")
-    assert any("does not admit manifest version 0.1.1" in p for p in problems(tree))
+    current = manifest_version(tree)
+    major = int(current.split(".")[0])
+    text = (tree / "plugin/plugin.yaml").read_text()
+    line = next(ln for ln in text.splitlines() if "hermes-access-admin" in ln and ">=" in ln)
+    (tree / "plugin/plugin.yaml").write_text(
+        text.replace(line, f'  - "hermes-access-admin>={major + 1}.0.0"', 1)
+    )
+    assert any(f"does not admit manifest version {current}" in p for p in problems(tree))
 
 
 def test_version_annotation_missing(tree: Path) -> None:
@@ -162,5 +181,28 @@ def test_cli_ok_and_failure(tree: Path) -> None:
     ok = runner.invoke(app, ["release-config-check", "--root", str(tree)])
     assert ok.exit_code == 0
     assert "release-config-check: ok" in ok.output
-    edit(tree, ".release-please-manifest.json", "0.1.1", "0.2.0")
+    current = manifest_version(tree)
+    edit(tree, ".release-please-manifest.json", current, other_version(current))
     assert runner.invoke(app, ["release-config-check", "--root", str(tree)]).exit_code == 1
+
+
+def test_include_v_in_tag_false(tree: Path) -> None:
+    edit(tree, "release-please-config.json", '"include-v-in-tag": true', '"include-v-in-tag": false')
+    assert any("include-v-in-tag must be true" in p for p in problems(tree))
+
+
+def test_publish_not_conditioned_on_release_created(tree: Path) -> None:
+    edit(tree, f"{WORKFLOWS}/release-please.yml", "release_created == 'true'", "always()")
+    assert any("not conditioned on release_created" in p for p in problems(tree))
+
+
+def test_manifest_version_shape(tree: Path) -> None:
+    edit(tree, ".release-please-manifest.json", manifest_version(tree), "1.2")
+    assert any("X.Y.Z" in p for p in problems(tree))
+
+
+def test_duplicate_admin_requirement(tree: Path) -> None:
+    text = (tree / "plugin/plugin.yaml").read_text()
+    line = next(ln for ln in text.splitlines() if "hermes-access-admin" in ln and ">=" in ln)
+    (tree / "plugin/plugin.yaml").write_text(text.replace(line, f"{line}\n{line}", 1))
+    assert any("expected exactly one" in p for p in problems(tree))
