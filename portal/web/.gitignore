@@ -1,0 +1,7 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+shots/
+# written by `npm run gen:api` from the JSON schemas (never committed)
+src/api/generated/
