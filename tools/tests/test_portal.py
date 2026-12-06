@@ -1,14 +1,17 @@
 """Portal deploy delegates, tested with a fake runner."""
 
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from hac_tools.portal import (
+    IMAGE_REPO,
     REQUIRED_KEYS,
     PortalError,
     PortalRequest,
     env_problems,
+    image_ref,
     parse_env_file,
     parse_token_file,
     run_portal_check,
@@ -19,6 +22,9 @@ from hac_tools.portal import (
 from hac_tools.public_check.model import CommandNotFoundError, CommandResult
 
 USAGE = 2
+DIGEST = "sha256:" + "a" * 64
+PINNED = f"{IMAGE_REPO}@{DIGEST}"
+TAGGED = f"{IMAGE_REPO}:v0.0.0"
 REQUIRED_COUNT = 8
 RESOLVED_COUNT = 4
 SECRET_VALUE = "s3cr3t-value-xyz"
@@ -41,6 +47,9 @@ class FakeRunner:
         self.calls: list[tuple[list[str], Path, Mapping[str, str] | None, bool]] = []
         self.result = result or CommandResult(rc=0, stdout=SECRET_VALUE + "\n", stderr="")
         self.missing = missing
+        self.inspect = CommandResult(
+            rc=0, stdout=f"Name:      x\nMediaType: m\nDigest:    {DIGEST}\n\nManifests:\n", stderr=""
+        )
 
     def run(
         self, argv: Sequence[str], *, cwd: Path, env: Mapping[str, str] | None, capture: bool
@@ -48,6 +57,8 @@ class FakeRunner:
         if self.missing:
             raise CommandNotFoundError(f"{argv[0]}: command not found")
         self.calls.append((list(argv), cwd, env, capture))
+        if list(argv[:4]) == ["docker", "buildx", "imagetools", "inspect"]:
+            return self.inspect
         return self.result
 
 
@@ -65,7 +76,7 @@ def write_env(root: Path, values: Mapping[str, str]) -> None:
 
 def request(root: Path, token_file: Path | None = None) -> PortalRequest:
     return PortalRequest(
-        root=root, base_env={"PATH": "/bin"}, env_file=env_path(root), op_token_file=token_file
+        root=root, base_env={"PATH": "/bin"}, env_file=env_path(root), op_token_file=token_file, image=TAGGED
     )
 
 
@@ -119,7 +130,7 @@ def test_check_resolve_prints_lengths_only(tmp_path: Path) -> None:
     assert f"ENTRA_CLIENT_SECRET: ok ({len(SECRET_VALUE)} chars)" in text
     assert SECRET_VALUE not in text
     assert runner.calls[0][0] == ["op", "read", "op://v/i/credential"]
-    assert len(runner.calls) == RESOLVED_COUNT
+    assert len(runner.calls) == RESOLVED_COUNT + 1  # + the image digest lookup
 
 
 def test_check_resolve_failure_is_reported(tmp_path: Path) -> None:
@@ -140,8 +151,9 @@ def test_up_argv_and_token_in_env_only(tmp_path: Path) -> None:
     token_file.write_text("# x\nexport OP_SERVICE_ACCOUNT_TOKEN='tok-123'\n", encoding="utf-8")
     runner = FakeRunner()
     out = run_portal_up(request(tmp_path, token_file), runner)
-    argv, cwd, env, capture = runner.calls[0]
+    argv, cwd, env, capture = runner.calls[-1]
     assert out.rc == 0
+    assert PINNED in out.out[0]
     assert cwd == tmp_path
     assert not capture
     assert argv == [
@@ -164,13 +176,14 @@ def test_up_argv_and_token_in_env_only(tmp_path: Path) -> None:
         "--wait",
     ]
     assert not any("tok-123" in a for a in argv)
-    assert env == {"PATH": "/bin", "OP_SERVICE_ACCOUNT_TOKEN": "tok-123"}
+    assert env == {"PATH": "/bin", "OP_SERVICE_ACCOUNT_TOKEN": "tok-123", "PORTAL_IMAGE": PINNED}
 
 
 def test_up_without_token_file_inherits_env(tmp_path: Path) -> None:
     runner = FakeRunner()
     run_portal_up(request(tmp_path), runner)
-    assert runner.calls[0][2] is None
+    assert runner.calls[0][2] is None  # the digest lookup
+    assert runner.calls[-1][2] == {"PATH": "/bin", "PORTAL_IMAGE": PINNED}
 
 
 def test_resolve_passes_token_via_env(tmp_path: Path) -> None:
@@ -183,22 +196,73 @@ def test_resolve_passes_token_via_env(tmp_path: Path) -> None:
     assert all("abc" not in " ".join(c[0]) for c in runner.calls)
 
 
-def test_down_and_status_argv(tmp_path: Path) -> None:
+def test_down_argv_sets_image_without_resolving(tmp_path: Path) -> None:
     runner = FakeRunner()
     run_portal_down(request(tmp_path), runner)
-    run_portal_status(request(tmp_path), runner)
-    base = [
-        "docker",
-        "compose",
-        "--env-file",
-        str(env_path(tmp_path)),
-        "-f",
-        str(tmp_path / "portal/deploy/compose.yml"),
-        "--project-directory",
-        str(tmp_path / "portal/deploy"),
-    ]
-    assert runner.calls[0][0] == [*base, "down"]
-    assert runner.calls[1][0] == [*base, "ps"]
+    argv, _, env, _ = runner.calls[0]
+    assert argv[:2] == ["docker", "compose"]
+    assert argv[-1] == "down"
+    assert argv[argv.index("-f") + 1] == str(tmp_path / "portal/deploy/compose.yml")
+    assert env == {"PATH": "/bin", "PORTAL_IMAGE": TAGGED}
+    assert len(runner.calls) == 1
+
+
+def test_status_is_compose_ps_with_the_image_var_set(tmp_path: Path) -> None:
+    runner = FakeRunner()
+    assert run_portal_status(request(tmp_path), runner).rc == 0
+    argv, _, env, _ = runner.calls[0]
+    assert argv[:2] == ["docker", "compose"]
+    assert argv[-1] == "ps"  # its IMAGE column is the running image
+    assert env == {"PATH": "/bin", "PORTAL_IMAGE": TAGGED}
+
+
+def test_image_ref_defaults_to_manifest_version(tmp_path: Path) -> None:
+    (tmp_path / ".release-please-manifest.json").write_text('{".": "1.2.3"}', encoding="utf-8")
+    assert image_ref(replace(request(tmp_path), image=None)) == f"{IMAGE_REPO}:v1.2.3"
+
+
+@pytest.mark.parametrize("manifest", ["{", "[]", '{".": ""}'])
+def test_image_ref_bad_manifest(tmp_path: Path, manifest: str) -> None:
+    (tmp_path / ".release-please-manifest.json").write_text(manifest, encoding="utf-8")
+    with pytest.raises(PortalError):
+        image_ref(replace(request(tmp_path), image=None))
+
+
+def test_up_resolves_override_image_to_digest(tmp_path: Path) -> None:
+    runner = FakeRunner()
+    run_portal_up(replace(request(tmp_path), image="registry.example.com:5000/x/app:1"), runner)
+    assert runner.calls[0][0][4] == "registry.example.com:5000/x/app:1"
+    assert runner.calls[-1][2] == {
+        "PATH": "/bin",
+        "PORTAL_IMAGE": f"registry.example.com:5000/x/app@{DIGEST}",
+    }
+
+
+@pytest.mark.parametrize(
+    "result", [CommandResult(rc=1, stdout="", stderr="denied"), CommandResult(rc=0, stdout="oops", stderr="")]
+)
+def test_up_unresolvable_image_is_rc1_and_never_starts(tmp_path: Path, result: CommandResult) -> None:
+    runner = FakeRunner()
+    runner.inspect = result
+    out = run_portal_up(request(tmp_path), runner)
+    assert out.rc == 1
+    assert "make the ghcr package public" in out.err[0]
+    assert len(runner.calls) == 1
+
+
+def test_up_without_docker_is_usage(tmp_path: Path) -> None:
+    assert run_portal_up(request(tmp_path), FakeRunner(missing=True)).rc == USAGE
+
+
+def test_check_resolve_prints_digest_and_fails_when_unpublished(tmp_path: Path) -> None:
+    write_env(tmp_path, GOOD)
+    ok = run_portal_check(request(tmp_path), FakeRunner(), resolve=True)
+    assert f"image: {PINNED}" in ok.out
+    runner = FakeRunner()
+    runner.inspect = CommandResult(rc=1, stdout="", stderr="")
+    bad = run_portal_check(request(tmp_path), runner, resolve=True)
+    assert bad.rc == 1
+    assert any("not published yet" in line for line in bad.err)
 
 
 @pytest.mark.parametrize("content", ["", "FOO=1\n", "export OP_SERVICE_ACCOUNT_TOKEN=\n"])
@@ -217,3 +281,7 @@ def test_bad_token_file_is_usage(tmp_path: Path) -> None:
     runner = FakeRunner()
     assert run_portal_up(request(tmp_path, token_file), runner).rc == USAGE
     assert runner.calls == []
+
+
+def test_env_problems_accepts_the_optional_sync_interval() -> None:
+    assert env_problems({**GOOD, "PORTAL_SYNC_INTERVAL_SECONDS": "0"}) == []

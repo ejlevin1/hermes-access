@@ -1,5 +1,6 @@
 """Host env file location, legacy fallback, mode check, and compose never reading the checkout `.env`."""
 
+import os
 import shutil
 import subprocess
 from collections.abc import Mapping, Sequence
@@ -26,6 +27,9 @@ GOOD_TEXT = (
     "ENTRA_CLIENT_SECRET=op://v/i/credential\n"
 )
 
+DIGEST = "sha256:" + "a" * 64
+IMAGE = "ghcr.io/ejlevin1/hermes-access-portal:v0.0.0"
+
 
 class Recorder:
     """Records argv; returns success."""
@@ -38,7 +42,7 @@ class Recorder:
     ) -> CommandResult:
         del cwd, env, capture
         self.calls.append(list(argv))
-        return CommandResult(rc=0, stdout="", stderr="")
+        return CommandResult(rc=0, stdout=f"Digest:    {DIGEST}\n", stderr="")
 
 
 def write(path: Path, text: str = GOOD_TEXT, mode: int = 0o600) -> Path:
@@ -140,11 +144,11 @@ def test_compose_gets_the_located_file_explicitly(tmp_path: Path) -> None:
     new = write(new_file(tmp_path / "pwdhome"))
     write(legacy_file(tmp_path))
     found = locate_env_file(lookup(tmp_path)).path
-    req = PortalRequest(root=tmp_path / "checkout", base_env={}, env_file=found)
+    req = PortalRequest(root=tmp_path / "checkout", base_env={}, env_file=found, image=IMAGE)
     runner = Recorder()
     run_portal_up(req, runner)
     run_portal_status(req, runner)
-    for argv in runner.calls:
+    for argv in runner.calls[1:]:  # [0] is the image digest lookup
         compose = argv.index("compose")
         assert argv[compose + 1 : compose + 3] == ["--env-file", str(new)]
         assert str(legacy_file(tmp_path)) not in argv
@@ -157,11 +161,13 @@ def test_real_compose_ignores_checkout_env_when_new_file_exists(tmp_path: Path) 
     shutil.copytree(REPO / "portal/deploy", checkout / "portal/deploy", ignore=shutil.ignore_patterns(".env"))
     write(legacy_file(tmp_path), GOOD_TEXT + "PORTAL_PORT=1111\n")
     new = write(new_file(tmp_path / "pwdhome"))
-    req = PortalRequest(root=checkout, base_env={}, env_file=locate_env_file(lookup(tmp_path)).path)
+    found = locate_env_file(lookup(tmp_path)).path
+    req = PortalRequest(root=checkout, base_env={}, env_file=found, image=IMAGE)
     runner = Recorder()
     run_portal_status(req, runner)
     argv = [*runner.calls[0][:-1], "config"]
-    done = subprocess.run(argv, cwd=checkout, capture_output=True, text=True, check=True)
+    env = {**os.environ, "PORTAL_IMAGE": IMAGE}
+    done = subprocess.run(argv, cwd=checkout, env=env, capture_output=True, text=True, check=True)
     assert 'published: "8790"' in done.stdout
     assert "1111" not in done.stdout
     assert str(new) in argv
@@ -211,7 +217,8 @@ def test_compose_bakes_in_no_env_file_secrets_or_host_paths() -> None:
     assert "env_file" not in body
     assert "op://" not in body
     mounts = [line.strip().removeprefix("- ") for line in body.splitlines() if ":/" in line and "./" in line]
-    assert mounts
+    assert not mounts  # no bind mounts left: the cache is the named volume portal-cache:/data
+    assert "portal-cache:/data" in body
     assert all(m.startswith("./") for m in mounts)
     assert "~" not in body
     assert "/Users/" not in body
