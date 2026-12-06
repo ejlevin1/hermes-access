@@ -8,7 +8,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import TypeVar
 
-from hermes_access_client.domain.manifest import parse_manifest
+from hermes_access_client.domain.manifest_v2 import manifest_v1_view, parse_any_manifest
 from hermes_access_client.domain.refs import (
     BOARD_TYPE,
     GROUP_TYPE,
@@ -19,6 +19,7 @@ from hermes_access_client.domain.refs import (
     EntityRef,
 )
 
+from hermes_access_admin.adapters.sqlite_v2 import read_v2, v2_delta, write_v2
 from hermes_access_admin.domain.reports import AppRecord, EntityRecord, PolicyRecord, StoreState
 
 K = TypeVar("K")
@@ -71,7 +72,18 @@ def read_state(conn: sqlite3.Connection) -> StoreState:
         AppRecord(name=r[0], namespace=r[1], manifest_json=r[2])
         for r in conn.execute("SELECT name, namespace, manifest_json FROM apps ORDER BY name")
     )
-    return StoreState(generation=read_generation(conn), entities=entities, policies=policies, apps=apps)
+    v2 = read_v2(conn)
+    return StoreState(
+        generation=read_generation(conn),
+        entities=entities,
+        policies=policies,
+        apps=apps,
+        users=v2.users,
+        entity_owners=v2.entity_owners,
+        membership_owners=v2.membership_owners,
+        default_roles=v2.default_roles,
+        links=v2.links,
+    )
 
 
 def _ref_key(ref: EntityRef) -> tuple[str, str]:
@@ -133,12 +145,13 @@ def _write_policy(conn: sqlite3.Connection, rec: PolicyRecord, ctx: WriteContext
 
 
 def _write_app(conn: sqlite3.Connection, rec: AppRecord, ctx: WriteContext) -> None:
-    manifest = parse_manifest(json.loads(rec.manifest_json))
+    parsed = parse_any_manifest(json.loads(rec.manifest_json))
+    manifest = manifest_v1_view(parsed)
     conn.execute(
         "INSERT INTO apps (name, namespace, manifest_v, schema, manifest_json, registered_at) "
         "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(name) DO UPDATE SET namespace = excluded.namespace, "
         "manifest_v = excluded.manifest_v, schema = excluded.schema, manifest_json = excluded.manifest_json",
-        (rec.name, rec.namespace, manifest.v, manifest.schema_text, rec.manifest_json, ctx.at),
+        (rec.name, rec.namespace, parsed.v, manifest.schema_text, rec.manifest_json, ctx.at),
     )
     conn.execute("DELETE FROM policy_tests WHERE app = ?", (rec.name,))
     conn.executemany(
@@ -193,18 +206,26 @@ def write_diff(
         lambda name: _delete_app(conn, name),
         lambda rec: _write_app(conn, rec, ctx),
     )
+    write_v2(conn, old, new, {e.ref for e in ent_after})
+    extra_before, extra_after = v2_delta(old, new)
     return (
-        _delta_json(ent_before, pol_before, app_before),
-        _delta_json(ent_after, pol_after, app_after),
+        _delta_json(ent_before, pol_before, app_before, extra_before),
+        _delta_json(ent_after, pol_after, app_after, extra_after),
     )
 
 
-def _delta_json(entities: list[EntityRecord], policies: list[PolicyRecord], apps: list[AppRecord]) -> str:
+def _delta_json(
+    entities: list[EntityRecord],
+    policies: list[PolicyRecord],
+    apps: list[AppRecord],
+    extra: dict[str, object],
+) -> str:
     return json.dumps(
         {
             "entities": [_entity_json(e) for e in entities],
             "policies": [_policy_json(p) for p in policies],
             "apps": [a.name for a in apps],
+            **extra,
         },
         sort_keys=True,
     )
