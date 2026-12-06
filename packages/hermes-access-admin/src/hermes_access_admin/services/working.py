@@ -20,7 +20,7 @@ from hermes_access_client.domain.refs import (
 )
 
 from hermes_access_admin.domain.errors import NotFoundError
-from hermes_access_admin.domain.records import EntityOwner, LinkRecord, MembershipOwner, UserInfo
+from hermes_access_admin.domain.records import OWNER_ADMIN, EntityOwner, LinkRecord, MembershipOwner, UserInfo
 from hermes_access_admin.domain.reports import EntityRecord, StoreState
 
 AUTO_CREATED = (USER_TYPE, GROUP_TYPE, ROLE_TYPE)
@@ -85,7 +85,9 @@ class WorkingState:
         )
 
     def _frozen_entity_owners(self) -> tuple[EntityOwner, ...]:
-        live = (item for item in self.entity_owners.items() if item[0] in self.entities)
+        live = (
+            item for item in self.entity_owners.items() if item[0] in self.entities and item[1] != OWNER_ADMIN
+        )
         return tuple(
             EntityOwner(ref=ref, owner=owner)
             for ref, owner in sorted(live, key=lambda kv: (kv[0].type, kv[0].id))
@@ -99,7 +101,7 @@ class WorkingState:
         return tuple(
             MembershipOwner(member=member, parent=parent, owner=owner)
             for (member, parent), owner in edges
-            if self._has_edge(member, parent)
+            if owner != OWNER_ADMIN and self._has_edge(member, parent)
         )
 
     def _has_edge(self, member: EntityRef, parent: EntityRef) -> bool:
@@ -123,6 +125,18 @@ class WorkingState:
         entity = WorkingEntity(default_attrs(ref))
         self.entities[ref] = entity
         return entity
+
+    def forget(self, ref: EntityRef) -> None:
+        """Remove ``ref``, every edge to or from it and their recorded owners."""
+        self.entities.pop(ref, None)
+        self.entity_owners.pop(ref, None)
+        if ref.type == USER_TYPE:
+            self.users.pop(ref.id, None)
+        for entity in self.entities.values():
+            entity.parents = [p for p in entity.parents if p != ref]
+        self.membership_owners = {
+            edge: owner for edge, owner in self.membership_owners.items() if ref not in edge
+        }
 
     def ancestors(self, ref: EntityRef) -> set[EntityRef]:
         """Every transitive parent of ``ref``."""
