@@ -49,8 +49,9 @@ config says.
 4. **A gateway restart** after any change to the plugin or either file.
 5. **The portal token** in the default profile's secret source (its `secrets.onepassword.env` mapping or `.env`)
    under the name in `token_env` (default `HERMES_ACCESS_PORTAL_TOKEN`), with the same value as the portal's
-   `HERMES_ACCESS_PORTAL_TOKEN`. Health answers 200 without it but reports `"configured": false`, and every
-   other route answers 503 `not_configured`.
+   `HERMES_ACCESS_PORTAL_TOKEN` (an op:// reference in the portal's host env file
+   `~/.hermes/hermes-access-portal.env`, see [portal deploy](../portal/deploy/README.md)). Health answers 200
+   without it but reports `"configured": false`, and every other route answers 503 `not_configured`.
 6. **Outbound HTTPS** from the gateway to `<team_domain>/cdn-cgi/access/certs` (the signing keys). Health does
    not need it; without it every authenticated route answers 503 `auth_unavailable`.
 

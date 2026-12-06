@@ -9,7 +9,6 @@ from typing import Protocol
 from hac_tools.public_check.model import CommandNotFoundError, CommandResult
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-DEFAULT_ENV_FILE = Path("portal/deploy/.env")
 COMPOSE_FILE = Path("portal/deploy/compose.yml")
 PROJECT_DIR = Path("portal/deploy")
 TOKEN_VAR = "OP_SERVICE_ACCOUNT_TOKEN"
@@ -71,7 +70,7 @@ class PortalRequest:
 
     root: Path
     base_env: Mapping[str, str]
-    env_file: Path = DEFAULT_ENV_FILE
+    env_file: Path  # located by hac_tools.portal_env (absolute, mode 0600)
     op_token_file: Path | None = None
 
 
@@ -150,9 +149,13 @@ def _child_env(request: PortalRequest) -> Mapping[str, str] | None:
 
 
 def _compose(request: PortalRequest, *args: str) -> list[str]:
+    # An explicit --env-file stops compose from reading a `.env` in the project directory (the checkout).
+    # Under `op run` the resolved values are in the process env, which wins over the file's op:// text.
     return [
         "docker",
         "compose",
+        "--env-file",
+        str(_resolve(request.root, request.env_file)),
         "-f",
         str(request.root / COMPOSE_FILE),
         "--project-directory",

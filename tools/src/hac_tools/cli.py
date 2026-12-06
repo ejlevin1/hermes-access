@@ -12,6 +12,7 @@ import typer
 from hac_tools.portal import (
     REPO_ROOT,
     Outcome,
+    PortalError,
     PortalRequest,
     SubprocessPortalRunner,
     run_portal_check,
@@ -19,6 +20,7 @@ from hac_tools.portal import (
     run_portal_status,
     run_portal_up,
 )
+from hac_tools.portal_env import ENV_VAR, REAL_HOME_VAR, EnvFileLookup, locate_env_file
 from hac_tools.public_check.check import run_public_check
 from hac_tools.public_check.fetcher import UrllibFetcher
 from hac_tools.public_check.install_gitleaks import (
@@ -202,7 +204,14 @@ portal_app = typer.Typer(
 )
 app.add_typer(portal_app, name="portal")
 
-_ENV_FILE = Annotated[Path, _option("--env-file", help="Env file with op:// references (repo-relative).")]
+_ENV_FILE = Annotated[
+    Path | None,
+    _option(
+        "--env-file",
+        help=f"Host env file with op:// references "
+        f"(default: ${ENV_VAR}, else ~/.hermes/hermes-access-portal.env).",
+    ),
+]
 _TOKEN_FILE = Annotated[
     Path | None,
     _option(
@@ -213,9 +222,25 @@ _TOKEN_FILE = Annotated[
 ]
 
 
-def _portal_request(env_file: Path, token_file: Path | None) -> PortalRequest:
+def _portal_request(env_file: Path | None, token_file: Path | None) -> PortalRequest:
+    """Locate the host env file (real home: $HERMES_REAL_HOME, else the passwd db; Hermes overrides HOME)."""
+    lookup = EnvFileLookup(
+        explicit=env_file,
+        env_value=os.environ.get(ENV_VAR) or None,
+        real_home=os.environ.get(REAL_HOME_VAR) or None,
+        pwd_home=Path(pwd.getpwuid(os.getuid()).pw_dir),
+        cwd=Path.cwd(),
+        root=REPO_ROOT,
+    )
+    try:
+        choice = locate_env_file(lookup)
+    except PortalError as exc:
+        typer.echo(f"portal: {exc}", err=True)
+        raise typer.Exit(2) from exc
+    if choice.warning:
+        typer.echo(f"portal: {choice.warning}", err=True)
     return PortalRequest(
-        root=REPO_ROOT, base_env=dict(os.environ), env_file=env_file, op_token_file=token_file
+        root=REPO_ROOT, base_env=dict(os.environ), env_file=choice.path, op_token_file=token_file
     )
 
 
@@ -229,7 +254,7 @@ def _finish(outcome: Outcome) -> None:
 
 @portal_app.command("check")
 def portal_check(
-    env_file: _ENV_FILE = Path("portal/deploy/.env"),
+    env_file: _ENV_FILE = None,
     resolve: Annotated[bool, _option("--resolve", help="Read each op:// value; print lengths only.")] = False,
     op_token_file: _TOKEN_FILE = None,
 ) -> None:
@@ -241,7 +266,7 @@ def portal_check(
 
 @portal_app.command("up")
 def portal_up(
-    env_file: _ENV_FILE = Path("portal/deploy/.env"),
+    env_file: _ENV_FILE = None,
     op_token_file: _TOKEN_FILE = None,
 ) -> None:
     """Start the portal, resolving op:// references at start."""
@@ -249,12 +274,12 @@ def portal_up(
 
 
 @portal_app.command("down")
-def portal_down() -> None:
+def portal_down(env_file: _ENV_FILE = None) -> None:
     """Stop the portal."""
-    _finish(run_portal_down(_portal_request(Path("portal/deploy/.env"), None), SubprocessPortalRunner()))
+    _finish(run_portal_down(_portal_request(env_file, None), SubprocessPortalRunner()))
 
 
 @portal_app.command("status")
-def portal_status() -> None:
+def portal_status(env_file: _ENV_FILE = None) -> None:
     """Show the portal containers."""
-    _finish(run_portal_status(_portal_request(Path("portal/deploy/.env"), None), SubprocessPortalRunner()))
+    _finish(run_portal_status(_portal_request(env_file, None), SubprocessPortalRunner()))

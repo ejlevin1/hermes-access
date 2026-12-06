@@ -16,12 +16,29 @@ from the host with `curl -s http://127.0.0.1:8642/access/v1/health` (200, `"conf
 
 ## First-time setup
 
+The host env file lives outside the code checkout, next to `hermes-access-control.yaml` and
+`hermes-access-api.yaml`: `~/.hermes/hermes-access-portal.env`, where `~` is `$HERMES_REAL_HOME` when set, else the
+account home (the same rule as the access config). Deploys move the checkout between tags, so nothing host-specific
+lives in it. Every portal subcommand (`check`, `up`, `down`, `status`) takes `--env-file PATH`; without it,
+`$HERMES_ACCESS_PORTAL_ENV`, else the default path. The file must be mode 0600 (group/world-readable is refused).
+
 ```sh
-cp portal/deploy/.env.example portal/deploy/.env   # git-ignored
-# edit .env: replace the op://<vault>/<item-id>/<field> references and placeholders
+install -m 600 portal/deploy/.env.example ~/.hermes/hermes-access-portal.env
+# edit it: replace the op://<vault>/<item-id>/<field> references and placeholders
 ./hacdev portal check --resolve    # prints "KEY: ok (N chars)", never a value
 ./hacdev portal up
 ./hacdev portal status
+```
+
+### Migrating from `portal/deploy/.env`
+
+Earlier releases read `portal/deploy/.env` inside the checkout. For one release it is still used, with a warning,
+when the new file is missing (never when the new file exists). Move it once:
+
+```sh
+install -m 600 ~/.hermes/deploy/hermes-access/portal/deploy/.env ~/.hermes/hermes-access-portal.env
+rm ~/.hermes/deploy/hermes-access/portal/deploy/.env
+./hacdev portal check
 ```
 
 `op` needs access to 1Password. Either use the caller's environment, or point at a file containing
