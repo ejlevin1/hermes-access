@@ -1,0 +1,13 @@
+{
+  // The vendored hermes-ui-design-system theme (src/hermes/), kept byte-identical to the skill's assets/mui/:
+  // checked strict but without noUncheckedIndexedAccess; the app sees it through the emitted declarations.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "emitDeclarationOnly": true,
+    "outDir": "node_modules/.tsbuild/hermes",
+    "tsBuildInfoFile": "node_modules/.tsbuild/hermes.tsbuildinfo",
+    "types": ["vite/client"]
+  },
+  "include": ["src/hermes"]
+}

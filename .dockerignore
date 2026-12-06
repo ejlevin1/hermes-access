@@ -1,0 +1,19 @@
+# Build context = the repo root (portal/Dockerfile); keep it small and free of local state.
+.git
+.github
+.venv
+**/.venv
+**/node_modules
+**/dist
+**/build
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/.mypy_cache
+**/.basedpyright
+docs
+tools
+.env
+**/.env
+**/*.env
+portal/deploy

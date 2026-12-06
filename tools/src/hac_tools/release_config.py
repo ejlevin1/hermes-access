@@ -21,6 +21,9 @@ PUBLISH_ENVIRONMENTS = {
 _DISPATCH_RE = re.compile(r"\bgh\s+workflow\s+run\s+release\.yml\b")
 _LOCK_RE = re.compile(r"(^|\s)\./hacdev\s+release-pr-lock\b")
 LOCK_JOB = "release-pr-lock"
+IMAGE_JOB = "publish-image"
+IMAGE_NAME = "ghcr.io/ejlevin1/hermes-access-portal"
+IMAGE_PERMISSIONS = {"contents": "read", "packages": "write"}
 
 JsonMap = dict[str, object]
 
@@ -42,6 +45,7 @@ class JobFacts:
     runs: tuple[str, ...]
     condition: str
     needs: tuple[str, ...]
+    tags: tuple[str, ...] = ()  # every step's `with: tags:` value
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -114,8 +118,14 @@ def _job_facts(name: str, raw: object) -> JobFacts:
     steps = job.get("steps")
     step_list = cast("list[object]", steps) if isinstance(steps, list) else []
     runs = tuple(str(_mapping(s)["run"]) for s in step_list if "run" in _mapping(s))
+    tags = tuple(
+        str(_mapping(_mapping(s).get("with"))["tags"])
+        for s in step_list
+        if "tags" in _mapping(_mapping(s).get("with"))
+    )
     return JobFacts(
         name=name,
+        tags=tags,
         environment=env_name,
         permissions=_str_map(job.get("permissions")),
         runs=runs,
@@ -229,6 +239,33 @@ def _release_problems(facts: WorkflowFacts, rel: str) -> list[str]:
                 f"release-config: {rel}: {name} permissions must be exactly id-token: write, "
                 f"found {job.permissions}"
             )
+    return [*problems, *_image_problems(facts, rel)]
+
+
+def _packages_problems(facts: WorkflowFacts, rel: str) -> list[str]:
+    """Only release.yml's `publish-image` job may hold `packages` permissions."""
+    return [
+        f"release-config: {rel}: {name} must not have `packages: write`"
+        for name, job in facts.jobs.items()
+        if "packages" in job.permissions and not (rel.endswith("/release.yml") and name == IMAGE_JOB)
+    ]
+
+
+def _image_problems(facts: WorkflowFacts, rel: str) -> list[str]:
+    """The `publish-image` job: exact permissions, the exact image name, and the only `packages: write`."""
+    problems: list[str] = []
+    job = facts.jobs.get(IMAGE_JOB)
+    if job is None:
+        return [*problems, f"release-config: {rel}: missing job {IMAGE_JOB}"]
+    if job.permissions != IMAGE_PERMISSIONS:
+        problems.append(
+            f"release-config: {rel}: {IMAGE_JOB} permissions must be exactly contents: read + "
+            f"packages: write, found {job.permissions}"
+        )
+    if not job.tags or any(not tag.startswith(f"{IMAGE_NAME}:") for tag in job.tags):
+        problems.append(
+            f"release-config: {rel}: {IMAGE_JOB} must push tags under {IMAGE_NAME}:, found {job.tags}"
+        )
     return problems
 
 
@@ -247,6 +284,7 @@ def _workflow_problems(root: Path) -> list[str]:
         rel = f".github/workflows/{path.name}"
         facts = parse_workflow(_read(path, rel), rel)
         problems += _uses_problems(facts, rel)
+        problems += _packages_problems(facts, rel)
         if path.name == "release-please.yml":
             problems += _please_problems(facts, rel)
         if path.name == "release.yml":

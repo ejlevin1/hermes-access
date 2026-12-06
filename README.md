@@ -71,6 +71,7 @@ Hermes action first, then the app's own (see [the spike](docs/spikes/cedar-names
 - [Snapshot v1](docs/snapshot-v1.md) and [Manifest v1](docs/manifest-v1.md): the two file formats
   (JSON Schemas in [`schemas/`](schemas/)).
 - [HTTP API](docs/api.md) for the login portal, and [ownership, users and Default roles](docs/ownership.md).
+- [Portal](docs/portal.md) ([`portal/`](portal/README.md)): the browser landing page and admin UI (FastAPI BFF + React).
 - [Manifest v2](docs/manifest-v2.md): roles and a launcher link (v1 still accepted).
 - [Config](docs/config.md): every setting, search order, path rules.
 - [CLI](docs/cli.md) and [plugin](docs/plugin.md) reference.
