@@ -26,3 +26,4 @@ class Runtime:
     config_target: Callable[[Path | None], Path]
     now: Callable[[], datetime]
     user: Callable[[], str]
+    api_config_path: Callable[[Path | None], Path] | None = None

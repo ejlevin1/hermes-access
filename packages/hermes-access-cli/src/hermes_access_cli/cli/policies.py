@@ -16,7 +16,7 @@ from hermes_access_client.domain.manifest import parse_manifest
 
 from hermes_access_cli.adapters.files import read_document, read_text
 from hermes_access_cli.cli.changes import apply_change
-from hermes_access_cli.cli.options import DryRunOpt, Format, FormatOpt, ReasonOpt
+from hermes_access_cli.cli.options import DryRunOpt, Format, FormatOpt, OverrideOpt, ReasonOpt
 from hermes_access_cli.cli.render import (
     app_text,
     apps_text,
@@ -71,39 +71,54 @@ def policy_add(  # noqa: PLR0913, PLR0917 - one parameter per CLI option
     owner: Annotated[str, typer.Option("--owner", help="admin or an app name.")] = "admin",
     dry_run: DryRunOpt = False,
     reason: ReasonOpt = "",
+    override: OverrideOpt = None,
 ) -> None:
     """Add a policy."""
     op = add_policy_op(policy_id, file, text, owner)
-    apply_change(ctx, (op,), dry_run=dry_run, reason=reason, fmt=Format.text)
+    apply_change(ctx, (op,), dry_run=dry_run, reason=reason, fmt=Format.text, override=override)
 
 
 @policy_app.command("enable")
 @guarded
 def policy_enable(
-    ctx: typer.Context, policy_id: PolicyId, dry_run: DryRunOpt = False, reason: ReasonOpt = ""
+    ctx: typer.Context,
+    policy_id: PolicyId,
+    dry_run: DryRunOpt = False,
+    reason: ReasonOpt = "",
+    override: OverrideOpt = None,
 ) -> None:
     """Enable a policy."""
     op = SetPolicyEnabled(id=policy_id, enabled=True)
-    apply_change(ctx, (op,), dry_run=dry_run, reason=reason, fmt=Format.text)
+    apply_change(ctx, (op,), dry_run=dry_run, reason=reason, fmt=Format.text, override=override)
 
 
 @policy_app.command("disable")
 @guarded
 def policy_disable(
-    ctx: typer.Context, policy_id: PolicyId, dry_run: DryRunOpt = False, reason: ReasonOpt = ""
+    ctx: typer.Context,
+    policy_id: PolicyId,
+    dry_run: DryRunOpt = False,
+    reason: ReasonOpt = "",
+    override: OverrideOpt = None,
 ) -> None:
     """Disable a policy (kept, never published)."""
     op = SetPolicyEnabled(id=policy_id, enabled=False)
-    apply_change(ctx, (op,), dry_run=dry_run, reason=reason, fmt=Format.text)
+    apply_change(ctx, (op,), dry_run=dry_run, reason=reason, fmt=Format.text, override=override)
 
 
 @policy_app.command("remove")
 @guarded
 def policy_remove(
-    ctx: typer.Context, policy_id: PolicyId, dry_run: DryRunOpt = False, reason: ReasonOpt = ""
+    ctx: typer.Context,
+    policy_id: PolicyId,
+    dry_run: DryRunOpt = False,
+    reason: ReasonOpt = "",
+    override: OverrideOpt = None,
 ) -> None:
     """Remove a policy."""
-    apply_change(ctx, (RemovePolicy(id=policy_id),), dry_run=dry_run, reason=reason, fmt=Format.text)
+    apply_change(
+        ctx, (RemovePolicy(id=policy_id),), dry_run=dry_run, reason=reason, fmt=Format.text, override=override
+    )
 
 
 @policy_app.command("test")
@@ -129,9 +144,12 @@ def app_register(
     manifest: Annotated[Path, typer.Argument(help="Manifest v1 file (YAML or JSON).")],
     dry_run: DryRunOpt = False,
     reason: ReasonOpt = "",
+    override: OverrideOpt = None,
 ) -> None:
     """Register or update an app from its manifest."""
-    apply_change(ctx, (register_op(manifest),), dry_run=dry_run, reason=reason, fmt=Format.text)
+    apply_change(
+        ctx, (register_op(manifest),), dry_run=dry_run, reason=reason, fmt=Format.text, override=override
+    )
 
 
 @app_app.command("list")
@@ -157,6 +175,9 @@ def app_remove(
     name: Annotated[str, typer.Argument()],
     dry_run: DryRunOpt = False,
     reason: ReasonOpt = "",
+    override: OverrideOpt = None,
 ) -> None:
     """Unregister an app and remove the policies it owns."""
-    apply_change(ctx, (RemoveApp(name=name),), dry_run=dry_run, reason=reason, fmt=Format.text)
+    apply_change(
+        ctx, (RemoveApp(name=name),), dry_run=dry_run, reason=reason, fmt=Format.text, override=override
+    )

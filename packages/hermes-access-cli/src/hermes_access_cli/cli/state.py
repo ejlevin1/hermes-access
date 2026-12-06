@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import ParamSpec
 
 import typer
-from hermes_access_admin.domain.errors import AccessAdminError
+from hermes_access_admin.domain.errors import AccessAdminError, OwnershipError
 from hermes_access_admin.services.api import AdminApi
 from hermes_access_client.domain.errors import ConfigError, HermesAccessError
 
@@ -46,6 +46,11 @@ def fail(message: str, code: int) -> typer.Exit:
     return typer.Exit(code)
 
 
+def ownership_message(exc: OwnershipError) -> str:
+    """The owner and the break-glass hint for a refused foreign-owned change."""
+    return f"{exc} (owner: {exc.owner}); to override as an operator, add --override-owner REASON"
+
+
 def guarded(func: Callable[P, None]) -> Callable[P, None]:
     """Turn expected errors into one stderr line and an exit code (2 config/usage, 1 the rest)."""
 
@@ -55,6 +60,8 @@ def guarded(func: Callable[P, None]) -> Callable[P, None]:
             func(*args, **kwargs)
         except (ConfigError, HermesAccessCliError) as exc:
             raise fail(str(exc), EXIT_USAGE) from exc
+        except OwnershipError as exc:
+            raise fail(ownership_message(exc), EXIT_ERROR) from exc
         except (AccessAdminError, HermesAccessError) as exc:
             raise fail(str(exc), EXIT_ERROR) from exc
 

@@ -225,3 +225,38 @@ def test_manifest_offline_failures_exit_1_with_message(env: Env, variant: str, m
     result = CliRunner().invoke(app, ["validate", "manifest", "--offline", str(path)])
     assert result.exit_code == 1, result.output
     assert message in result.output
+
+
+def _check(env: Env, email: str) -> bool:
+    out = env.run("check", email, "profile.view", "profile:household", "--format", "json").stdout
+    return bool(json.loads(out)["allow"])
+
+
+def test_defaults_provision_grant_disable_round_trip(env: Env) -> None:
+    env.run("sync")
+    env.run("user", "assign", "seed@example.com", "--role", "family", "--reason", "creates the role")
+    env.run("defaults", "set", "family", "--reason", "new users are family")
+    assert env.run("defaults", "show").stdout.strip() == "family"
+    env.run(
+        "grant", "add", "--principal", "role:family", "--action", "profile.view",
+        "--profile", "household", "--id", "family-view", "--reason", "family sees household",
+    )  # fmt: skip
+
+    env.run("user", "provision", "alice@example.com", "--name", "Alice", "--reason", "first visit")
+    assert _check(env, "alice@example.com") is True
+    assert _check(env, "bob@example.com") is False
+
+    env.run("user", "state", "alice@example.com", "disabled", "--reason", "left the household")
+    assert _check(env, "alice@example.com") is False
+    published = json.loads(env.snapshot.read_text())
+    assert "alice@example.com" not in published["roles_index"]
+
+    env.run("user", "state", "alice@example.com", "active", "--reason", "back")
+    assert _check(env, "alice@example.com") is True
+
+
+def test_validate_api_on_a_tmp_config(env: Env) -> None:
+    api = env.config.parent / "hermes-access-api.yaml"
+    api.write_text("v: 1\nenabled: false\n")
+    api.chmod(0o600)
+    assert env.run("config", "validate-api").stdout.strip() == "ok"
