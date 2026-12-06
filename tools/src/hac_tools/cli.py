@@ -30,6 +30,7 @@ from hac_tools.public_check.install_gitleaks import (
 from hac_tools.public_check.model import Mode, Request, Result
 from hac_tools.public_check.runner import SubprocessRunner
 from hac_tools.release import ReleaseRequest, check_release
+from hac_tools.release_config import ReleaseConfigRequest, check_release_config
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
 
@@ -150,6 +151,24 @@ def release_check(
     if problems:
         raise typer.Exit(1)
     typer.echo(f"release-check: {tag} ok")
+
+
+def run_release_config_check(*, request: ReleaseConfigRequest) -> list[str]:
+    """Delegate: problems of the release-please wiring."""
+    return check_release_config(request)
+
+
+@app.command("release-config-check")
+def release_config_check(
+    root: Annotated[Path, typer.Option("--root", help="Repository root.")] = Path(),
+) -> None:
+    """Fail unless release-please config, manifest, plugin.yaml and the workflows agree."""
+    problems = run_release_config_check(request=ReleaseConfigRequest(root=root))
+    for line in problems:
+        typer.echo(line, err=True)
+    if problems:
+        raise typer.Exit(1)
+    typer.echo("release-config-check: ok")
 
 
 portal_app = typer.Typer(
