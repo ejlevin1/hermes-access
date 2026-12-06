@@ -22,6 +22,43 @@ portal's TypeScript client is generated, is
 
 Background: [spikes/gateway-api.md](spikes/gateway-api.md).
 
+## Deploy checklist
+
+What the gateway host needs for `GET http://127.0.0.1:8642/access/v1/health` to answer 200. Before v0.1.5 the
+plugin's production composition root never wired the API, so no release before it serves these routes, whatever the
+config says.
+
+1. **Plugin v0.1.5 or later**, enabled in the **default profile** (the one that owns the listener).
+2. **The access config resolves in the gateway process**: `$HERMES_ACCESS_CONFIG`, else
+   `$HERMES_REAL_HOME/.hermes/hermes-access-control.yaml`, else `<pwd home>/.hermes/hermes-access-control.yaml`
+   ([config.md](config.md)). It is needed even with `$HERMES_ACCESS_API_CONFIG` set: the routes read its store.
+3. **The API config** `hermes-access-api.yaml`, in the same directory as the access config (or at
+   `$HERMES_ACCESS_API_CONFIG`), mode 0600, with at least:
+
+   ```yaml
+   v: 1
+   enabled: true
+   cf_access:
+     team_domain: https://<team>.cloudflareaccess.com
+     portal_aud: <AUD tag of the portal Access application>
+     admin_aud: <AUD tag of the admin Access application>
+   ```
+
+   Check it with `hermes-access config validate-api`. A missing file or `enabled: false` means no routes (404); an
+   invalid file logs one warning and also means no routes.
+4. **A gateway restart** after any change to the plugin or either file.
+5. **The portal token** in the default profile's secret source (its `secrets.onepassword.env` mapping or `.env`)
+   under the name in `token_env` (default `HERMES_ACCESS_PORTAL_TOKEN`), with the same value as the portal's
+   `HERMES_ACCESS_PORTAL_TOKEN`. Health answers 200 without it but reports `"configured": false`, and every
+   other route answers 503 `not_configured`.
+6. **Outbound HTTPS** from the gateway to `<team_domain>/cdn-cgi/access/certs` (the signing keys). Health does
+   not need it; without it every authenticated route answers 503 `auth_unavailable`.
+
+The gateway log has one `hermes-access:` line about the API at startup: `/access/v1 API registered`, `/access/v1 API
+is not configured or disabled`, or `/access/v1 API not registered for profile ...: <reason>`. Health's `version`
+is the installed `hermes-access-plugin` distribution's version (`0.0.0+unknown` when only the plugin directory is
+installed).
+
 ## Credentials
 
 Every route except `GET health` needs both:

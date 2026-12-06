@@ -58,6 +58,7 @@ Besides tools, the plugin serves the portal's [`/access/v1` API](api.md) on the 
 [`hermes-access-api.yaml`](config.md#the-api-config-hermes-access-apiyaml). The API is independent of
 `tools.profiles` but needs the plugin **enabled in the default profile** (the one that owns the gateway listener);
 routes change only with a gateway restart. A failure to set it up logs one warning and the tools still register.
+What the host needs for it to answer: the [deploy checklist](api.md#deploy-checklist).
 
 ## Writes: `reason` and `dry_run`
 

@@ -7,6 +7,10 @@ The container is published on `127.0.0.1` only (`PORTAL_PORT`, default 8790). A 
 hostname to it, with Cloudflare Access in front. The portal reaches the Hermes gateway at
 `http://host.docker.internal:8642`.
 
+The gateway side (plugin version, `hermes-access-api.yaml`, the same `HERMES_ACCESS_PORTAL_TOKEN` in the Hermes
+default profile's secrets, restart) is in the [API deploy checklist](../../docs/api.md#deploy-checklist). Check it
+from the host with `curl -s http://127.0.0.1:8642/access/v1/health` (200, `"configured": true`).
+
 > **Warning:** never expose this host or port to the internet without Cloudflare Access in front. The portal trusts
 > the `Cf-Access-Jwt-Assertion` header that Access adds.
 
