@@ -240,9 +240,11 @@ class AccessApiService:
     def sync_entra(self, caller: VerifiedIdentity, body: EntraSyncRequest) -> EntraSyncResponse:
         """``POST admin/sync/entra``: one atomic change (unknown users are invited first)."""
         ops: list[ProvisionUser | SyncEntraGroups] = []
+        provisioned: set[str] = set()
         for user in body.users:
             email = user.email.lower()
-            if not self._exists(email):
+            if email not in provisioned and not self._exists(email):
+                provisioned.add(email)
                 ops.append(ProvisionUser(email=email, name=user.display_name, state="invited"))
             ops.append(SyncEntraGroups(email=email, groups=_groups(user.groups)))
         if not ops:

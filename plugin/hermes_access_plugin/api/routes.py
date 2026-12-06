@@ -7,9 +7,11 @@ Order per request: body cap (413) -> portal token -> JWT (admin AUD for ``admin/
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from http import HTTPStatus
 from typing import Final
 
 from aiohttp import web
@@ -174,17 +176,32 @@ class ApiHandlers:
         return json_response(await asyncio.to_thread(spec.run, call))
 
     async def _authenticate(self, spec: RouteSpec, request: web.Request) -> VerifiedIdentity:
-        if self._failed.blocked("auth"):
-            raise ApiError(429, "rate_limited", "too many failed authentications")
+        remote = request.remote or "unknown"
+        jwt = request.headers.get(JWT_HEADER)
+        token_key = f"token:{remote}"
         try:
             check_portal_token(
                 request.headers.get("Authorization"), settings=self._settings, secrets=self._deps.secrets
             )
-            return await asyncio.to_thread(self._verify, request.headers.get(JWT_HEADER), admin=spec.admin)
         except ApiError as exc:
-            if exc.status in (401, 403):
-                self._failed.hit("auth")
+            self._count_failure(token_key, exc)
             raise
+        jwt_key = "jwt:" + (hashlib.sha256(jwt.encode()).hexdigest()[:16] if jwt else remote)
+        if self._failed.blocked(jwt_key):
+            raise ApiError(429, "rate_limited", "too many failed authentications")
+        try:
+            return await asyncio.to_thread(self._verify, jwt, admin=spec.admin)
+        except ApiError as exc:
+            if exc.status == HTTPStatus.UNAUTHORIZED:
+                self._failed.hit(jwt_key)
+            raise
+
+    def _count_failure(self, key: str, exc: ApiError) -> None:
+        """A bad portal token: 429 once this client used its allowance, else count the 401."""
+        if self._failed.blocked(key):
+            raise ApiError(429, "rate_limited", "too many failed authentications") from exc
+        if exc.status == HTTPStatus.UNAUTHORIZED:
+            self._failed.hit(key)
 
     def _verify(self, jwt: str | None, *, admin: bool) -> VerifiedIdentity:
         return authenticate(jwt, admin=admin, verifier=self._verifier)

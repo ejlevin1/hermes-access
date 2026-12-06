@@ -28,7 +28,7 @@ class HermesSecretReader:
         try:
             value = getter(name)
         except Exception as exc:  # UnscopedSecretError and any scope failure: not configured, no detail
-            log.warning("hermes-access: secret scope unavailable (%s)", type(exc).__name__)
+            log.debug("hermes-access: secret scope unavailable (%s)", type(exc).__name__)
             return None
         return value if isinstance(value, str) and value else None
 

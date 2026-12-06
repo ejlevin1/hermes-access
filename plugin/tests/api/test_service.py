@@ -191,3 +191,15 @@ def test_first_visit_with_the_real_admin_provisions_with_default_roles_once(tmp_
     second = service.me(ALICE)
     assert (second.provisioned, second.roles) == (False, ("member",))
     assert admin.generation() == generation
+
+
+def test_entra_sync_provisions_a_duplicate_unknown_email_once(stub_admin: StubAdmin) -> None:
+    body = EntraSyncRequest(
+        users=(
+            EntraSyncUser(email="New@Example.com", groups=()),
+            EntraSyncUser(email="new@example.com", groups=()),
+        )
+    )
+    AccessApiService(stub_admin).sync_entra(BOB, body)  # type: ignore[arg-type]
+    change = stub_admin.calls[-1][1][0]
+    assert [op.op for op in change.ops].count("provision_user") == 1

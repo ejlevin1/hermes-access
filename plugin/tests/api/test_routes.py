@@ -240,12 +240,28 @@ def test_per_user_rate_limit(stub_admin: StubAdmin) -> None:
     run(stub_admin, scenario, limits=ApiLimits(per_user_per_minute=2))
 
 
-def test_failed_auth_rate_limit(stub_admin: StubAdmin) -> None:
+def test_failed_auth_rate_limit_is_per_caller(stub_admin: StubAdmin) -> None:
     async def scenario(client: TestClient[Any, Any]) -> None:
         for _ in range(2):
             assert (await client.get("/access/v1/me", headers={"Authorization": "Bearer x"})).status == 401
-        blocked = await client.get("/access/v1/me", headers=ALICE_H)
+        blocked = await client.get("/access/v1/me", headers={"Authorization": "Bearer x"})
         assert (blocked.status, error_code(await blocked.json())) == (429, "rate_limited")
+        # a valid caller is never locked out by someone else's failures
+        assert (await client.get("/access/v1/me", headers=ALICE_H)).status == 200
+
+    run(stub_admin, scenario, limits=ApiLimits(failed_auth_per_minute=2))
+
+
+def test_jwt_failures_are_keyed_per_token_and_403_is_not_counted(stub_admin: StubAdmin) -> None:
+    async def scenario(client: TestClient[Any, Any]) -> None:
+        bad = {**ALICE_H, "X-Hermes-User-JWT": "garbage"}
+        for _ in range(2):
+            assert (await client.get("/access/v1/me", headers=bad)).status == 401
+        again = await client.get("/access/v1/me", headers=bad)
+        assert (again.status, error_code(await again.json())) == (429, "rate_limited")
+        for _ in range(4):  # authenticated non-admin on admin pages: 403, never counted
+            assert (await client.get("/access/v1/admin/users", headers=ALICE_H)).status == 403
+        assert (await client.get("/access/v1/me", headers=ALICE_H)).status == 200
 
     run(stub_admin, scenario, limits=ApiLimits(failed_auth_per_minute=2))
 
