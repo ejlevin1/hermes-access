@@ -44,7 +44,6 @@ from hermes_access_admin.domain.records import (
     app_owner,
 )
 from hermes_access_admin.domain.reports import EntityRecord, StoreState
-from hermes_access_admin.services.ownership import check_ownership
 from hermes_access_admin.services.state_ops import apply_change
 from hermes_access_client.domain.manifest_v2 import ManifestV2
 from hermes_access_client.domain.refs import EntityRef
@@ -132,26 +131,6 @@ def test_old_ops_keep_v2_facts_of_untouched_rows() -> None:
     assert after.users == state.users
     assert after.membership_owners == state.membership_owners
     assert (after.default_roles, after.links) == (("family",), (LINK,))
-
-
-_GRANTS_OPS = {"grant_policy", "upsert_link", "remove_link", "sync_entra_groups"}
-
-
-@pytest.mark.parametrize("op", [o for o in NEW_OPS if o.op not in _GRANTS_OPS], ids=lambda op: op.op)
-def test_new_ops_dispatch_to_the_lane_stubs(op: ChangeOp) -> None:
-    with pytest.raises(NotImplementedError):
-        apply_change(StoreState(generation=0), ChangeSet(ops=(op,)))
-
-
-def test_registering_a_v2_manifest_reaches_the_roles_stub() -> None:
-    manifest = ManifestV2(app="example-app", namespace="ExampleApp", schema="namespace ExampleApp {}")
-    with pytest.raises(NotImplementedError):
-        apply_change(StoreState(generation=0), ChangeSet(ops=(RegisterApp(manifest=manifest),)))
-
-
-def test_ownership_helper_is_a_stub() -> None:
-    with pytest.raises(NotImplementedError):
-        check_ownership(StoreState(generation=0), NEW_OPS[0], Actor(kind="web", name="alice@example.com"))
 
 
 # -- migration v2 ------------------------------------------------------------------------------------
