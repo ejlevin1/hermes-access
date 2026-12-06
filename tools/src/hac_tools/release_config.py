@@ -8,6 +8,8 @@ from typing import cast
 
 import yaml
 
+from hac_tools.release import specifier_admits
+
 SHA_RE = re.compile(r"^[^@\s]+@[0-9a-f]{40}$")
 ANNOTATION = "x-release-please-version"
 ADMIN = "hermes-access-admin"
@@ -16,7 +18,6 @@ PUBLISH_ENVIRONMENTS = {
     "publish-admin": "pypi-admin",
     "publish-cli": "pypi-cli",
 }
-_PIN_RE = re.compile(rf"^{ADMIN}==(?P<version>\S+)$")
 _DISPATCH_RE = re.compile(r"\bgh\s+workflow\s+run\s+release\.yml\b")
 
 JsonMap = dict[str, object]
@@ -138,14 +139,14 @@ def _plugin_problems(root: Path, manifest_version: str) -> list[str]:
     admin = [d for d in dep_list if d.startswith(ADMIN)]
     if len(admin) != 1:
         return [*problems, f"release-config: {rel}: expected exactly one {ADMIN} requirement"]
-    match = _PIN_RE.match(admin[0].replace(" ", ""))
-    if match is None or match.group("version") != manifest_version:
-        problems.append(f"release-config: {rel}: {admin[0]} must be pinned to {ADMIN}=={manifest_version}")
-    lines = text.splitlines()
-    for needle in ("version:", f'- "{ADMIN}', f"- '{ADMIN}", f"- {ADMIN}"):
-        hits = [ln for ln in lines if ln.lstrip().startswith(needle)]
-        if hits and all(ANNOTATION not in ln for ln in hits):
-            problems.append(f"release-config: {rel}: line `{hits[0].strip()}` lacks # {ANNOTATION}")
+    spec = admin[0].removeprefix(ADMIN).strip().strip("\"'")
+    if not specifier_admits(spec, manifest_version):
+        problems.append(
+            f"release-config: {rel}: {admin[0]} does not admit manifest version {manifest_version}"
+        )
+    hits = [ln for ln in text.splitlines() if ln.lstrip().startswith("version:")]
+    if not hits or any(ANNOTATION not in ln for ln in hits):
+        problems.append(f"release-config: {rel}: the version line lacks # {ANNOTATION}")
     return problems
 
 

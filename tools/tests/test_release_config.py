@@ -21,20 +21,16 @@ FILES = (
     f"{WORKFLOWS}/release.yml",
     f"{WORKFLOWS}/release-please.yml",
 )
-OLD_PIN = '  - "hermes-access-admin>=0.1.0,<0.2.0"'
-NEW_PIN = '  - "hermes-access-admin==0.1.1" # x-release-please-version'
 SETUP_UV = "astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d"
 
 
 @pytest.fixture
 def tree(tmp_path: Path) -> Path:
-    """A copy of the real wiring files, with the plugin admin pin in its final (pinned) form."""
+    """A copy of the real wiring files, ."""
     for rel in FILES:
         dest = tmp_path / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(REPO / rel, dest)
-    plugin = tmp_path / "plugin/plugin.yaml"
-    plugin.write_text(plugin.read_text().replace(OLD_PIN, NEW_PIN))
     return tmp_path
 
 
@@ -60,7 +56,7 @@ def test_real_repo_files_pass() -> None:
     assert problems(REPO) == []
 
 
-def test_pinned_copy_passes(tree: Path) -> None:
+def test_copy_passes(tree: Path) -> None:
     assert problems(tree) == []
 
 
@@ -69,14 +65,14 @@ def test_manifest_plugin_version_drift(tree: Path) -> None:
     assert any("version 0.1.1 != manifest version 0.2.0" in p for p in problems(tree))
 
 
-def test_admin_pin_drift(tree: Path) -> None:
-    edit(tree, "plugin/plugin.yaml", "hermes-access-admin==0.1.1", "hermes-access-admin>=0.1.0,<0.2.0")
-    assert any("must be pinned to hermes-access-admin==0.1.1" in p for p in problems(tree))
+def test_admin_range_excludes_version(tree: Path) -> None:
+    edit(tree, "plugin/plugin.yaml", "hermes-access-admin>=0.1.0,<0.2.0", "hermes-access-admin>=0.2.0,<0.3.0")
+    assert any("does not admit manifest version 0.1.1" in p for p in problems(tree))
 
 
-def test_admin_pin_annotation_missing(tree: Path) -> None:
-    edit(tree, "plugin/plugin.yaml", '0.1.1" # x-release-please-version', '0.1.1"')
-    assert any("lacks # x-release-please-version" in p for p in problems(tree))
+def test_version_annotation_missing(tree: Path) -> None:
+    edit(tree, "plugin/plugin.yaml", " # x-release-please-version", "")
+    assert any("version line lacks # x-release-please-version" in p for p in problems(tree))
 
 
 def test_second_package_in_config(tree: Path) -> None:
