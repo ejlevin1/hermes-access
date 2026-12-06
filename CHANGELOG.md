@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.6](https://github.com/ejlevin1/hermes-access/compare/v0.1.5...v0.1.6) (2026-12-06)
+
+
+### Bug Fixes
+
+* **portal:** read the host env file from ~/.hermes/hermes-access-portal.env ([#9](https://github.com/ejlevin1/hermes-access/issues/9)) ([b49ee7f](https://github.com/ejlevin1/hermes-access/commit/b49ee7f19625171d0a3b764c9058d26cea3ad0eb))
+
 ## [0.1.5](https://github.com/ejlevin1/hermes-access/compare/v0.1.4...v0.1.5) (2026-12-06)
 
 
