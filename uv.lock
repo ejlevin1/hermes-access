@@ -1031,7 +1031,7 @@ requires-dist = [
 
 [[package]]
 name = "hermes-access-portal"
-version = "0.1.5"
+version = "0.1.6"
 source = { editable = "portal/backend" }
 dependencies = [
     { name = "cryptography" },
