@@ -20,6 +20,7 @@ MEMBERS = (
     "packages/hermes-access-cli/pyproject.toml",
     "packages/hermes-access-client/pyproject.toml",
     "plugin/pyproject.toml",
+    "portal/backend/pyproject.toml",
 )
 FILES = (
     ".release-please-manifest.json",
@@ -331,6 +332,7 @@ INTERNAL_PINS = (
     ("plugin/pyproject.toml", "hermes-access-client"),
     ("plugin/plugin.yaml", "hermes-access-admin"),
     ("plugin/plugin.yaml", "hermes-access-client"),
+    ("portal/backend/pyproject.toml", "hermes-access-client"),
 )
 
 
@@ -383,7 +385,13 @@ def test_member_pyproject_extra_file_must_be_generic(tree: Path, rel: str) -> No
     assert f"release-config: {CONFIG}: unexpected extra-files entry {rel}" in found
 
 
-PACKAGES = ("hermes-access-admin", "hermes-access-cli", "hermes-access-client", "hermes-access-plugin")
+PACKAGES = (
+    "hermes-access-admin",
+    "hermes-access-cli",
+    "hermes-access-client",
+    "hermes-access-plugin",
+    "hermes-access-portal",
+)
 PLEASE = f"{WORKFLOWS}/release-please.yml"
 
 
