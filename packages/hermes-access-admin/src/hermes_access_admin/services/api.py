@@ -12,6 +12,7 @@ from datetime import datetime
 from typing import Protocol
 
 from hermes_access_admin.domain.changes import Actor, ChangeSet
+from hermes_access_admin.domain.records import LinkRecord
 from hermes_access_admin.domain.reports import (
     AppRecord,
     AuditEntry,
@@ -24,8 +25,10 @@ from hermes_access_admin.domain.reports import (
     ImpactReport,
     PolicyRecord,
     PolicyTestResult,
+    ProvisionResult,
     PublishResult,
     SyncReport,
+    UserView,
 )
 
 
@@ -44,9 +47,17 @@ class AdminApi(Protocol):
         """One entity; ``NotFoundError`` when absent."""
         ...
 
-    def apply(self, change: ChangeSet, *, dry_run: bool, actor: Actor, reason: str) -> ChangeResult:
+    def apply(
+        self,
+        change: ChangeSet,
+        *,
+        dry_run: bool,
+        actor: Actor,
+        reason: str,
+        expected_generation: int | None = None,
+    ) -> ChangeResult:
         """Validate, test, report impact, then (unless ``dry_run`` or a test fails) write, audit and
-        publish."""
+        publish. ``expected_generation`` set and the store moved: ``GenerationMovedError`` (no write)."""
         ...
 
     def impact(self, change: ChangeSet) -> ImpactReport:
@@ -88,4 +99,33 @@ class AdminApi(Protocol):
 
     def show_app(self, name: str) -> AppRecord:
         """One app; ``NotFoundError`` when absent."""
+        ...
+
+    def provision(self, email: str, *, name: str | None, actor: Actor) -> ProvisionResult:
+        """First visit of ``email``: create (or activate an invited user) and apply Default roles once,
+        bumping the generation only then; otherwise only ``touch_user``. Disabled users are returned as is."""
+        ...
+
+    def user_view(self, email: str) -> UserView:
+        """One user with direct roles and groups; ``NotFoundError`` when absent."""
+        ...
+
+    def list_users(self) -> tuple[UserView, ...]:
+        """Every user, sorted by email."""
+        ...
+
+    def list_links(self) -> tuple[LinkRecord, ...]:
+        """Every landing link, by position."""
+        ...
+
+    def visible_links(self, email: str) -> tuple[LinkRecord, ...]:
+        """The links ``email`` may see (none for unknown or non-active users)."""
+        ...
+
+    def default_roles(self) -> tuple[str, ...]:
+        """The Default roles new users get on first activation."""
+        ...
+
+    def generation(self) -> int:
+        """The store's current generation."""
         ...

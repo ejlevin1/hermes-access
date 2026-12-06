@@ -1,0 +1,1877 @@
+{
+  "$defs": {
+    "AppBody": {
+      "additionalProperties": false,
+      "description": "A registered app.",
+      "properties": {
+        "manifest_v": {
+          "title": "Manifest V",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "namespace": {
+          "title": "Namespace",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "namespace",
+        "manifest_v"
+      ],
+      "title": "AppBody",
+      "type": "object"
+    },
+    "AppLinkBody": {
+      "additionalProperties": false,
+      "description": "A landing link the caller may see.",
+      "properties": {
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "icon": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Icon"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "url": {
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "url"
+      ],
+      "title": "AppLinkBody",
+      "type": "object"
+    },
+    "ApplyDefaultRolesToAllOp": {
+      "additionalProperties": false,
+      "description": "Assign the Default roles to every existing user.",
+      "properties": {
+        "op": {
+          "const": "apply_default_roles_to_all",
+          "default": "apply_default_roles_to_all",
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "title": "ApplyDefaultRolesToAllOp",
+      "type": "object"
+    },
+    "AppsResponse": {
+      "additionalProperties": false,
+      "description": "``GET admin/apps``.",
+      "properties": {
+        "apps": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/AppBody"
+          },
+          "title": "Apps",
+          "type": "array"
+        }
+      },
+      "title": "AppsResponse",
+      "type": "object"
+    },
+    "AssignMembershipOp": {
+      "additionalProperties": false,
+      "description": "Make ``member`` a child of ``parent``.",
+      "properties": {
+        "member": {
+          "$ref": "#/$defs/EntityRefBody"
+        },
+        "op": {
+          "const": "assign_membership",
+          "default": "assign_membership",
+          "title": "Op",
+          "type": "string"
+        },
+        "parent": {
+          "$ref": "#/$defs/EntityRefBody"
+        }
+      },
+      "required": [
+        "member",
+        "parent"
+      ],
+      "title": "AssignMembershipOp",
+      "type": "object"
+    },
+    "AuditEntryBody": {
+      "additionalProperties": false,
+      "description": "One audit row: who, how, why, the op tags and the outcome.",
+      "properties": {
+        "actor_kind": {
+          "enum": [
+            "cli",
+            "agent",
+            "web"
+          ],
+          "title": "Actor Kind",
+          "type": "string"
+        },
+        "actor_name": {
+          "title": "Actor Name",
+          "type": "string"
+        },
+        "at": {
+          "format": "date-time",
+          "title": "At",
+          "type": "string"
+        },
+        "generation": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Generation"
+        },
+        "ops": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Ops",
+          "type": "array"
+        },
+        "outcome": {
+          "enum": [
+            "applied",
+            "rejected",
+            "dry-run",
+            "denied"
+          ],
+          "title": "Outcome",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "via": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Via"
+        }
+      },
+      "required": [
+        "at",
+        "actor_kind",
+        "actor_name",
+        "reason",
+        "outcome"
+      ],
+      "title": "AuditEntryBody",
+      "type": "object"
+    },
+    "AuditQuery": {
+      "additionalProperties": false,
+      "description": "Query of ``GET admin/audit?since&who&limit``.",
+      "properties": {
+        "limit": {
+          "default": 100,
+          "maximum": 1000,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "since": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Since"
+        },
+        "who": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Who"
+        }
+      },
+      "title": "AuditQuery",
+      "type": "object"
+    },
+    "AuditResponse": {
+      "additionalProperties": false,
+      "description": "``GET admin/audit``: newest first.",
+      "properties": {
+        "entries": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/AuditEntryBody"
+          },
+          "title": "Entries",
+          "type": "array"
+        }
+      },
+      "title": "AuditResponse",
+      "type": "object"
+    },
+    "ChangesPreviewRequest": {
+      "additionalProperties": false,
+      "description": "``POST admin/changes:preview``.",
+      "properties": {
+        "ops": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "apply_default_roles_to_all": "#/$defs/ApplyDefaultRolesToAllOp",
+                "assign_membership": "#/$defs/AssignMembershipOp",
+                "grant_policy": "#/$defs/GrantPolicyOp",
+                "provision_user": "#/$defs/ProvisionUserOp",
+                "remove_entity": "#/$defs/RemoveEntityOp",
+                "remove_link": "#/$defs/RemoveLinkOp",
+                "remove_membership": "#/$defs/RemoveMembershipOp",
+                "remove_policy": "#/$defs/RemovePolicyOp",
+                "set_default_roles": "#/$defs/SetDefaultRolesOp",
+                "set_policy_enabled": "#/$defs/SetPolicyEnabledOp",
+                "set_user_state": "#/$defs/SetUserStateOp",
+                "upsert_entity": "#/$defs/UpsertEntityOp",
+                "upsert_link": "#/$defs/UpsertLinkOp"
+              },
+              "propertyName": "op"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/AssignMembershipOp"
+              },
+              {
+                "$ref": "#/$defs/RemoveMembershipOp"
+              },
+              {
+                "$ref": "#/$defs/UpsertEntityOp"
+              },
+              {
+                "$ref": "#/$defs/RemoveEntityOp"
+              },
+              {
+                "$ref": "#/$defs/SetPolicyEnabledOp"
+              },
+              {
+                "$ref": "#/$defs/RemovePolicyOp"
+              },
+              {
+                "$ref": "#/$defs/GrantPolicyOp"
+              },
+              {
+                "$ref": "#/$defs/ProvisionUserOp"
+              },
+              {
+                "$ref": "#/$defs/SetUserStateOp"
+              },
+              {
+                "$ref": "#/$defs/SetDefaultRolesOp"
+              },
+              {
+                "$ref": "#/$defs/ApplyDefaultRolesToAllOp"
+              },
+              {
+                "$ref": "#/$defs/UpsertLinkOp"
+              },
+              {
+                "$ref": "#/$defs/RemoveLinkOp"
+              }
+            ]
+          },
+          "minItems": 1,
+          "title": "Ops",
+          "type": "array"
+        }
+      },
+      "required": [
+        "ops"
+      ],
+      "title": "ChangesPreviewRequest",
+      "type": "object"
+    },
+    "ChangesPreviewResponse": {
+      "additionalProperties": false,
+      "description": "Impact, validation and ownership problems and the generation the preview evaluated.",
+      "properties": {
+        "generation": {
+          "title": "Generation",
+          "type": "integer"
+        },
+        "impact": {
+          "$ref": "#/$defs/ImpactBody"
+        },
+        "ownership": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/IssueBody"
+          },
+          "title": "Ownership",
+          "type": "array"
+        },
+        "tests": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/PolicyTestBody"
+          },
+          "title": "Tests",
+          "type": "array"
+        },
+        "valid": {
+          "title": "Valid",
+          "type": "boolean"
+        },
+        "validation": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/IssueBody"
+          },
+          "title": "Validation",
+          "type": "array"
+        }
+      },
+      "required": [
+        "valid",
+        "generation"
+      ],
+      "title": "ChangesPreviewResponse",
+      "type": "object"
+    },
+    "ChangesRequest": {
+      "additionalProperties": false,
+      "description": "``POST admin/changes``: applied only when the store is still at ``expected_generation``.",
+      "properties": {
+        "expected_generation": {
+          "minimum": 0,
+          "title": "Expected Generation",
+          "type": "integer"
+        },
+        "ops": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "apply_default_roles_to_all": "#/$defs/ApplyDefaultRolesToAllOp",
+                "assign_membership": "#/$defs/AssignMembershipOp",
+                "grant_policy": "#/$defs/GrantPolicyOp",
+                "provision_user": "#/$defs/ProvisionUserOp",
+                "remove_entity": "#/$defs/RemoveEntityOp",
+                "remove_link": "#/$defs/RemoveLinkOp",
+                "remove_membership": "#/$defs/RemoveMembershipOp",
+                "remove_policy": "#/$defs/RemovePolicyOp",
+                "set_default_roles": "#/$defs/SetDefaultRolesOp",
+                "set_policy_enabled": "#/$defs/SetPolicyEnabledOp",
+                "set_user_state": "#/$defs/SetUserStateOp",
+                "upsert_entity": "#/$defs/UpsertEntityOp",
+                "upsert_link": "#/$defs/UpsertLinkOp"
+              },
+              "propertyName": "op"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/AssignMembershipOp"
+              },
+              {
+                "$ref": "#/$defs/RemoveMembershipOp"
+              },
+              {
+                "$ref": "#/$defs/UpsertEntityOp"
+              },
+              {
+                "$ref": "#/$defs/RemoveEntityOp"
+              },
+              {
+                "$ref": "#/$defs/SetPolicyEnabledOp"
+              },
+              {
+                "$ref": "#/$defs/RemovePolicyOp"
+              },
+              {
+                "$ref": "#/$defs/GrantPolicyOp"
+              },
+              {
+                "$ref": "#/$defs/ProvisionUserOp"
+              },
+              {
+                "$ref": "#/$defs/SetUserStateOp"
+              },
+              {
+                "$ref": "#/$defs/SetDefaultRolesOp"
+              },
+              {
+                "$ref": "#/$defs/ApplyDefaultRolesToAllOp"
+              },
+              {
+                "$ref": "#/$defs/UpsertLinkOp"
+              },
+              {
+                "$ref": "#/$defs/RemoveLinkOp"
+              }
+            ]
+          },
+          "minItems": 1,
+          "title": "Ops",
+          "type": "array"
+        },
+        "reason": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ops",
+        "reason",
+        "expected_generation"
+      ],
+      "title": "ChangesRequest",
+      "type": "object"
+    },
+    "ChangesResponse": {
+      "additionalProperties": false,
+      "description": "What ``POST admin/changes`` did.",
+      "properties": {
+        "applied": {
+          "title": "Applied",
+          "type": "boolean"
+        },
+        "generation": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Generation"
+        },
+        "impact": {
+          "$ref": "#/$defs/ImpactBody"
+        },
+        "published": {
+          "default": true,
+          "title": "Published",
+          "type": "boolean"
+        },
+        "tests": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/PolicyTestBody"
+          },
+          "title": "Tests",
+          "type": "array"
+        }
+      },
+      "required": [
+        "applied"
+      ],
+      "title": "ChangesResponse",
+      "type": "object"
+    },
+    "CheckRequestBody": {
+      "additionalProperties": false,
+      "description": "``POST admin/check``: ``groups`` None = UNKNOWN; ``action`` a Hermes action (``profile.view``).",
+      "properties": {
+        "action": {
+          "minLength": 1,
+          "title": "Action",
+          "type": "string"
+        },
+        "context": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Context",
+          "type": "object"
+        },
+        "email": {
+          "maxLength": 320,
+          "minLength": 3,
+          "title": "Email",
+          "type": "string"
+        },
+        "groups": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Groups"
+        },
+        "resource": {
+          "$ref": "#/$defs/EntityRefBody"
+        }
+      },
+      "required": [
+        "email",
+        "action",
+        "resource"
+      ],
+      "title": "CheckRequestBody",
+      "type": "object"
+    },
+    "CheckResponse": {
+      "additionalProperties": false,
+      "description": "The store's answer to a check.",
+      "properties": {
+        "allow": {
+          "title": "Allow",
+          "type": "boolean"
+        },
+        "errors": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Errors",
+          "type": "array"
+        },
+        "generation": {
+          "title": "Generation",
+          "type": "integer"
+        },
+        "policy_ids": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Policy Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "allow",
+        "generation"
+      ],
+      "title": "CheckResponse",
+      "type": "object"
+    },
+    "DefaultRolesResponse": {
+      "additionalProperties": false,
+      "description": "``GET admin/default-roles``.",
+      "properties": {
+        "generation": {
+          "title": "Generation",
+          "type": "integer"
+        },
+        "roles": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Roles",
+          "type": "array"
+        }
+      },
+      "required": [
+        "generation"
+      ],
+      "title": "DefaultRolesResponse",
+      "type": "object"
+    },
+    "EntityRefBody": {
+      "additionalProperties": false,
+      "description": "A ``Hermes::`` entity: type and id (users by email).",
+      "properties": {
+        "id": {
+          "maxLength": 320,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "Hermes::User",
+            "Hermes::Group",
+            "Hermes::Role",
+            "Hermes::Profile",
+            "Hermes::Board"
+          ],
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "id"
+      ],
+      "title": "EntityRefBody",
+      "type": "object"
+    },
+    "EntraGroupBody": {
+      "additionalProperties": false,
+      "description": "An Entra group: object id and display name.",
+      "properties": {
+        "id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 256,
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "title": "EntraGroupBody",
+      "type": "object"
+    },
+    "EntraGroupsRequest": {
+      "additionalProperties": false,
+      "description": "``POST me/entra-groups``: the caller's own Entra groups (replaces their ``sync:entra`` memberships).",
+      "properties": {
+        "display_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Display Name"
+        },
+        "groups": {
+          "items": {
+            "$ref": "#/$defs/EntraGroupBody"
+          },
+          "title": "Groups",
+          "type": "array"
+        }
+      },
+      "required": [
+        "groups"
+      ],
+      "title": "EntraGroupsRequest",
+      "type": "object"
+    },
+    "EntraGroupsResponse": {
+      "additionalProperties": false,
+      "description": "The caller's synced group ids and the new generation (None when nothing changed).",
+      "properties": {
+        "generation": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Generation"
+        },
+        "groups": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Groups",
+          "type": "array"
+        }
+      },
+      "title": "EntraGroupsResponse",
+      "type": "object"
+    },
+    "EntraSyncRequest": {
+      "additionalProperties": false,
+      "description": "``POST admin/sync/entra``.",
+      "properties": {
+        "users": {
+          "items": {
+            "$ref": "#/$defs/EntraSyncUser"
+          },
+          "title": "Users",
+          "type": "array"
+        }
+      },
+      "required": [
+        "users"
+      ],
+      "title": "EntraSyncRequest",
+      "type": "object"
+    },
+    "EntraSyncResponse": {
+      "additionalProperties": false,
+      "description": "How many users were synced and the new generation (None when nothing changed).",
+      "properties": {
+        "generation": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Generation"
+        },
+        "users": {
+          "default": 0,
+          "title": "Users",
+          "type": "integer"
+        }
+      },
+      "title": "EntraSyncResponse",
+      "type": "object"
+    },
+    "EntraSyncUser": {
+      "additionalProperties": false,
+      "description": "One user's Entra groups in a bulk sync.",
+      "properties": {
+        "display_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Display Name"
+        },
+        "email": {
+          "maxLength": 320,
+          "minLength": 3,
+          "title": "Email",
+          "type": "string"
+        },
+        "groups": {
+          "items": {
+            "$ref": "#/$defs/EntraGroupBody"
+          },
+          "title": "Groups",
+          "type": "array"
+        }
+      },
+      "required": [
+        "email",
+        "groups"
+      ],
+      "title": "EntraSyncUser",
+      "type": "object"
+    },
+    "ErrorBody": {
+      "additionalProperties": false,
+      "description": "Every non-2xx response: ``{\"error\": {\"code\", \"message\"}}``.",
+      "properties": {
+        "error": {
+          "$ref": "#/$defs/ErrorDetail"
+        }
+      },
+      "required": [
+        "error"
+      ],
+      "title": "ErrorBody",
+      "type": "object"
+    },
+    "ErrorDetail": {
+      "additionalProperties": false,
+      "description": "A machine ``code`` and a human ``message`` (never secrets or internals).",
+      "properties": {
+        "code": {
+          "enum": [
+            "token_invalid",
+            "jwt_invalid",
+            "admin_required",
+            "user_disabled",
+            "not_found",
+            "generation_moved",
+            "owned",
+            "conflict",
+            "body_too_large",
+            "validation",
+            "op_not_allowed",
+            "rate_limited",
+            "auth_unavailable",
+            "not_configured",
+            "internal"
+          ],
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "ErrorDetail",
+      "type": "object"
+    },
+    "GrantPolicyOp": {
+      "additionalProperties": false,
+      "description": "A grant from the form: ``effect`` ``principal`` ``action`` on ``resource`` (None = any of\n``resource_type``).",
+      "properties": {
+        "action": {
+          "minLength": 1,
+          "title": "Action",
+          "type": "string"
+        },
+        "effect": {
+          "default": "permit",
+          "enum": [
+            "permit",
+            "forbid"
+          ],
+          "title": "Effect",
+          "type": "string"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "op": {
+          "const": "grant_policy",
+          "default": "grant_policy",
+          "title": "Op",
+          "type": "string"
+        },
+        "principal": {
+          "$ref": "#/$defs/EntityRefBody"
+        },
+        "resource": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EntityRefBody"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "resource_type": {
+          "enum": [
+            "Hermes::Profile",
+            "Hermes::Board"
+          ],
+          "title": "Resource Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "principal",
+        "action",
+        "resource_type"
+      ],
+      "title": "GrantPolicyOp",
+      "type": "object"
+    },
+    "GroupBody": {
+      "additionalProperties": false,
+      "description": "A group (Entra or local) with its parent roles and owner.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "entra",
+            "local"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "default": "",
+          "title": "Name",
+          "type": "string"
+        },
+        "owner": {
+          "default": "admin",
+          "title": "Owner",
+          "type": "string"
+        },
+        "parents": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Parents",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "kind"
+      ],
+      "title": "GroupBody",
+      "type": "object"
+    },
+    "GroupsResponse": {
+      "additionalProperties": false,
+      "description": "``GET admin/groups``.",
+      "properties": {
+        "groups": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/GroupBody"
+          },
+          "title": "Groups",
+          "type": "array"
+        }
+      },
+      "title": "GroupsResponse",
+      "type": "object"
+    },
+    "HealthResponse": {
+      "additionalProperties": false,
+      "description": "``GET health`` (no auth; no secrets or counts).",
+      "properties": {
+        "api": {
+          "const": "v1",
+          "default": "v1",
+          "title": "Api",
+          "type": "string"
+        },
+        "configured": {
+          "title": "Configured",
+          "type": "boolean"
+        },
+        "status": {
+          "const": "ok",
+          "default": "ok",
+          "title": "Status",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "configured"
+      ],
+      "title": "HealthResponse",
+      "type": "object"
+    },
+    "ImpactBody": {
+      "additionalProperties": false,
+      "description": "Decisions gained and lost.",
+      "properties": {
+        "evaluated": {
+          "default": 0,
+          "title": "Evaluated",
+          "type": "integer"
+        },
+        "gained": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ImpactEntryBody"
+          },
+          "title": "Gained",
+          "type": "array"
+        },
+        "lost": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ImpactEntryBody"
+          },
+          "title": "Lost",
+          "type": "array"
+        }
+      },
+      "title": "ImpactBody",
+      "type": "object"
+    },
+    "ImpactEntryBody": {
+      "additionalProperties": false,
+      "description": "One decision a change flips.",
+      "properties": {
+        "action": {
+          "title": "Action",
+          "type": "string"
+        },
+        "after": {
+          "title": "After",
+          "type": "boolean"
+        },
+        "before": {
+          "title": "Before",
+          "type": "boolean"
+        },
+        "principal": {
+          "title": "Principal",
+          "type": "string"
+        },
+        "resource": {
+          "$ref": "#/$defs/EntityRefBody"
+        }
+      },
+      "required": [
+        "principal",
+        "action",
+        "resource",
+        "before",
+        "after"
+      ],
+      "title": "ImpactEntryBody",
+      "type": "object"
+    },
+    "IssueBody": {
+      "additionalProperties": false,
+      "description": "A validation problem or an ownership refusal (``subject`` names the item).",
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "subject": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Subject"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "IssueBody",
+      "type": "object"
+    },
+    "LinkBody": {
+      "additionalProperties": false,
+      "description": "A landing link as written through the API (the store sets ``owner``).",
+      "properties": {
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "icon": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Icon"
+        },
+        "id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "position": {
+          "default": 0,
+          "title": "Position",
+          "type": "integer"
+        },
+        "roles": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Roles",
+          "type": "array"
+        },
+        "title": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "url": {
+          "maxLength": 2048,
+          "pattern": "^(https?://|/)\\S*$",
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "url"
+      ],
+      "title": "LinkBody",
+      "type": "object"
+    },
+    "LinksResponse": {
+      "additionalProperties": false,
+      "description": "``GET admin/links``.",
+      "properties": {
+        "links": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/StoredLinkBody"
+          },
+          "title": "Links",
+          "type": "array"
+        }
+      },
+      "title": "LinksResponse",
+      "type": "object"
+    },
+    "MeResponse": {
+      "additionalProperties": false,
+      "description": "``GET me``: the caller (provisioned on first visit; ``provisioned`` True on that call).",
+      "properties": {
+        "email": {
+          "title": "Email",
+          "type": "string"
+        },
+        "first_seen": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "First Seen"
+        },
+        "groups": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Groups",
+          "type": "array"
+        },
+        "last_seen": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Seen"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "provisioned": {
+          "default": false,
+          "title": "Provisioned",
+          "type": "boolean"
+        },
+        "roles": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Roles",
+          "type": "array"
+        },
+        "state": {
+          "enum": [
+            "invited",
+            "active",
+            "disabled"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "email",
+        "state"
+      ],
+      "title": "MeResponse",
+      "type": "object"
+    },
+    "MyAppsResponse": {
+      "additionalProperties": false,
+      "description": "``GET me/apps``: visible links, ordered by position.",
+      "properties": {
+        "apps": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/AppLinkBody"
+          },
+          "title": "Apps",
+          "type": "array"
+        }
+      },
+      "title": "MyAppsResponse",
+      "type": "object"
+    },
+    "PoliciesResponse": {
+      "additionalProperties": false,
+      "description": "``GET admin/policies``.",
+      "properties": {
+        "policies": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/PolicyBody"
+          },
+          "title": "Policies",
+          "type": "array"
+        }
+      },
+      "title": "PoliciesResponse",
+      "type": "object"
+    },
+    "PolicyBody": {
+      "additionalProperties": false,
+      "description": "A stored policy.",
+      "properties": {
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "owner": {
+          "title": "Owner",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text",
+        "owner"
+      ],
+      "title": "PolicyBody",
+      "type": "object"
+    },
+    "PolicyTestBody": {
+      "additionalProperties": false,
+      "description": "The outcome of one manifest policy test.",
+      "properties": {
+        "app": {
+          "title": "App",
+          "type": "string"
+        },
+        "expect": {
+          "enum": [
+            "allow",
+            "deny"
+          ],
+          "title": "Expect",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "passed": {
+          "title": "Passed",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "app",
+        "name",
+        "expect",
+        "passed"
+      ],
+      "title": "PolicyTestBody",
+      "type": "object"
+    },
+    "ProvisionUserOp": {
+      "additionalProperties": false,
+      "description": "Invite a user (the API only invites; activation happens on the user's first visit).",
+      "properties": {
+        "email": {
+          "maxLength": 320,
+          "minLength": 3,
+          "title": "Email",
+          "type": "string"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "op": {
+          "const": "provision_user",
+          "default": "provision_user",
+          "title": "Op",
+          "type": "string"
+        },
+        "state": {
+          "const": "invited",
+          "default": "invited",
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "email"
+      ],
+      "title": "ProvisionUserOp",
+      "type": "object"
+    },
+    "RemoveEntityOp": {
+      "additionalProperties": false,
+      "description": "Delete an entity and its membership edges.",
+      "properties": {
+        "entity": {
+          "$ref": "#/$defs/EntityRefBody"
+        },
+        "op": {
+          "const": "remove_entity",
+          "default": "remove_entity",
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "entity"
+      ],
+      "title": "RemoveEntityOp",
+      "type": "object"
+    },
+    "RemoveLinkOp": {
+      "additionalProperties": false,
+      "description": "Delete a landing link.",
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "op": {
+          "const": "remove_link",
+          "default": "remove_link",
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "RemoveLinkOp",
+      "type": "object"
+    },
+    "RemoveMembershipOp": {
+      "additionalProperties": false,
+      "description": "Remove the ``member`` -> ``parent`` edge.",
+      "properties": {
+        "member": {
+          "$ref": "#/$defs/EntityRefBody"
+        },
+        "op": {
+          "const": "remove_membership",
+          "default": "remove_membership",
+          "title": "Op",
+          "type": "string"
+        },
+        "parent": {
+          "$ref": "#/$defs/EntityRefBody"
+        }
+      },
+      "required": [
+        "member",
+        "parent"
+      ],
+      "title": "RemoveMembershipOp",
+      "type": "object"
+    },
+    "RemovePolicyOp": {
+      "additionalProperties": false,
+      "description": "Delete a policy.",
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "op": {
+          "const": "remove_policy",
+          "default": "remove_policy",
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "RemovePolicyOp",
+      "type": "object"
+    },
+    "RoleBody": {
+      "additionalProperties": false,
+      "description": "A role with its parent roles and owner.",
+      "properties": {
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "owner": {
+          "default": "admin",
+          "title": "Owner",
+          "type": "string"
+        },
+        "parents": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Parents",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "RoleBody",
+      "type": "object"
+    },
+    "RolesResponse": {
+      "additionalProperties": false,
+      "description": "``GET admin/roles``.",
+      "properties": {
+        "roles": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/RoleBody"
+          },
+          "title": "Roles",
+          "type": "array"
+        }
+      },
+      "title": "RolesResponse",
+      "type": "object"
+    },
+    "SetDefaultRolesOp": {
+      "additionalProperties": false,
+      "description": "Replace the Default roles.",
+      "properties": {
+        "op": {
+          "const": "set_default_roles",
+          "default": "set_default_roles",
+          "title": "Op",
+          "type": "string"
+        },
+        "roles": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Roles",
+          "type": "array"
+        }
+      },
+      "required": [
+        "roles"
+      ],
+      "title": "SetDefaultRolesOp",
+      "type": "object"
+    },
+    "SetPolicyEnabledOp": {
+      "additionalProperties": false,
+      "description": "Enable or disable a policy.",
+      "properties": {
+        "enabled": {
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "op": {
+          "const": "set_policy_enabled",
+          "default": "set_policy_enabled",
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "enabled"
+      ],
+      "title": "SetPolicyEnabledOp",
+      "type": "object"
+    },
+    "SetUserStateOp": {
+      "additionalProperties": false,
+      "description": "Set a user's state.",
+      "properties": {
+        "email": {
+          "maxLength": 320,
+          "minLength": 3,
+          "title": "Email",
+          "type": "string"
+        },
+        "op": {
+          "const": "set_user_state",
+          "default": "set_user_state",
+          "title": "Op",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "invited",
+            "active",
+            "disabled"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "email",
+        "state"
+      ],
+      "title": "SetUserStateOp",
+      "type": "object"
+    },
+    "StoredLinkBody": {
+      "additionalProperties": false,
+      "description": "A stored landing link with its owner.",
+      "properties": {
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "icon": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Icon"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "owner": {
+          "default": "admin",
+          "title": "Owner",
+          "type": "string"
+        },
+        "position": {
+          "default": 0,
+          "title": "Position",
+          "type": "integer"
+        },
+        "roles": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Roles",
+          "type": "array"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "url": {
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "url"
+      ],
+      "title": "StoredLinkBody",
+      "type": "object"
+    },
+    "UpsertEntityOp": {
+      "additionalProperties": false,
+      "description": "Create or replace a group or role.",
+      "properties": {
+        "attrs": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            ]
+          },
+          "title": "Attrs",
+          "type": "object"
+        },
+        "entity": {
+          "$ref": "#/$defs/EntityRefBody"
+        },
+        "op": {
+          "const": "upsert_entity",
+          "default": "upsert_entity",
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "entity"
+      ],
+      "title": "UpsertEntityOp",
+      "type": "object"
+    },
+    "UpsertLinkOp": {
+      "additionalProperties": false,
+      "description": "Create or replace a landing link.",
+      "properties": {
+        "link": {
+          "$ref": "#/$defs/LinkBody"
+        },
+        "op": {
+          "const": "upsert_link",
+          "default": "upsert_link",
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "link"
+      ],
+      "title": "UpsertLinkOp",
+      "type": "object"
+    },
+    "UserBody": {
+      "additionalProperties": false,
+      "description": "One user (admin views).",
+      "properties": {
+        "defaults_applied_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Defaults Applied At"
+        },
+        "email": {
+          "title": "Email",
+          "type": "string"
+        },
+        "first_seen": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "First Seen"
+        },
+        "groups": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Groups",
+          "type": "array"
+        },
+        "last_seen": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Seen"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "owner": {
+          "default": "admin",
+          "title": "Owner",
+          "type": "string"
+        },
+        "roles": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Roles",
+          "type": "array"
+        },
+        "state": {
+          "enum": [
+            "invited",
+            "active",
+            "disabled"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "email",
+        "state"
+      ],
+      "title": "UserBody",
+      "type": "object"
+    },
+    "UsersResponse": {
+      "additionalProperties": false,
+      "description": "``GET admin/users``.",
+      "properties": {
+        "users": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/UserBody"
+          },
+          "title": "Users",
+          "type": "array"
+        }
+      },
+      "title": "UsersResponse",
+      "type": "object"
+    }
+  },
+  "$id": "https://github.com/ejlevin1/hermes-access/blob/main/schemas/access-api-v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "access-api-v1"
+}

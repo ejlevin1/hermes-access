@@ -12,7 +12,8 @@ from datetime import datetime
 
 from hermes_access_client.domain.errors import ManifestError
 from hermes_access_client.domain.hermes_schema import merged_schema
-from hermes_access_client.domain.manifest import Manifest, parse_manifest
+from hermes_access_client.domain.manifest import Manifest
+from hermes_access_client.domain.manifest_v2 import manifest_v1_view, parse_any_manifest
 from hermes_access_client.domain.refs import GROUP_TYPE, ROLE_TYPE, USER_TYPE, EntityRef
 from hermes_access_client.domain.snapshot import AppInfo, CedarEntity, EntityUid, PolicyText, Snapshot
 from pydantic import JsonValue
@@ -43,7 +44,7 @@ def _cedar_entity(rec: EntityRecord) -> CedarEntity:
 def stored_manifest(record: AppRecord) -> Manifest:
     """The manifest of a stored app (raises ``ManifestError`` when the stored text is corrupt)."""
     try:
-        return parse_manifest(json.loads(record.manifest_json))
+        return manifest_v1_view(parse_any_manifest(json.loads(record.manifest_json)))
     except ValueError as exc:
         raise ManifestError(f"stored manifest of app {record.name!r} is not valid JSON: {exc}") from exc
 

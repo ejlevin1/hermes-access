@@ -37,7 +37,29 @@ _V1 = (
     "INSERT INTO meta (key, value) VALUES ('generation', '0')",
 )
 
-MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = ((1, _V1),)
+_V2 = (
+    "ALTER TABLE users ADD COLUMN owner TEXT NOT NULL DEFAULT 'admin'",
+    "ALTER TABLE groups ADD COLUMN owner TEXT NOT NULL DEFAULT 'admin'",
+    "ALTER TABLE roles ADD COLUMN owner TEXT NOT NULL DEFAULT 'admin'",
+    "ALTER TABLE memberships ADD COLUMN owner TEXT NOT NULL DEFAULT 'admin'",
+    """ALTER TABLE users ADD COLUMN state TEXT NOT NULL DEFAULT 'active'
+        CHECK (state IN ('invited', 'active', 'disabled'))""",
+    "ALTER TABLE users ADD COLUMN name TEXT",
+    "ALTER TABLE users ADD COLUMN first_seen TEXT",
+    "ALTER TABLE users ADD COLUMN last_seen TEXT",
+    "ALTER TABLE users ADD COLUMN defaults_applied_at TEXT",
+    # Users that exist before v2 never get Default roles applied retroactively (no backfill).
+    "UPDATE users SET defaults_applied_at = strftime('%Y-%m-%dT%H:%M:%S+00:00', 'now')",
+    "CREATE TABLE settings (key TEXT PRIMARY KEY, value_json TEXT NOT NULL)",
+    "INSERT INTO settings (key, value_json) VALUES ('default_roles', '[]')",
+    """CREATE TABLE links (
+        id TEXT PRIMARY KEY, title TEXT NOT NULL, url TEXT NOT NULL, icon TEXT,
+        description TEXT NOT NULL DEFAULT '', roles_json TEXT NOT NULL DEFAULT '[]',
+        owner TEXT NOT NULL DEFAULT 'admin', position INTEGER NOT NULL DEFAULT 0)""",
+    "ALTER TABLE audit ADD COLUMN via TEXT",
+)
+
+MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = ((1, _V1), (2, _V2))
 """Ordered ``(version, statements)``; a migration is never edited once released, only appended to."""
 
 CURRENT_VERSION = MIGRATIONS[-1][0]

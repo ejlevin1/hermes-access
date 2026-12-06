@@ -19,7 +19,7 @@ from hermes_access_admin.services.publisher import (
     snapshot_entities,
     stored_manifest,
 )
-from hermes_access_admin.services.state_ops import default_attrs
+from hermes_access_admin.services.working import default_attrs
 
 DEFAULT_TEST_CLIENT = "test"
 
