@@ -17,7 +17,9 @@ describe("useResource", () => {
   });
 
   it("is error with the mapped ApiError", async () => {
-    mockApi({ "GET /admin/api/roles": reply(429, { error: { code: "rate_limited", message: "slow down" } }) });
+    mockApi({
+      "GET /admin/api/roles": reply(429, { error: { code: "rate_limited", message: "slow down" } }),
+    });
     const { result } = renderHook(() => useResource("/admin/api/roles"));
     await waitFor(() => {
       expect(result.current.state).toBe("error");
@@ -28,7 +30,10 @@ describe("useResource", () => {
 
   it("reload fetches again", async () => {
     const api = mockApi({
-      "GET /admin/api/roles": [reply(503, { error: { code: "not_configured", message: "x" } }), { roles: [] }],
+      "GET /admin/api/roles": [
+        reply(503, { error: { code: "not_configured", message: "x" } }),
+        { roles: [] },
+      ],
     });
     const { result } = renderHook(() => useResource("/admin/api/roles"));
     await waitFor(() => {

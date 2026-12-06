@@ -31,7 +31,10 @@ describe("mockApi", () => {
   });
 
   it("prefers an exact path-with-query match and falls back to the bare path", async () => {
-    mockApi({ "GET /admin/api/audit?limit=5": { entries: ["five"] }, "GET /admin/api/audit": { entries: [] } });
+    mockApi({
+      "GET /admin/api/audit?limit=5": { entries: ["five"] },
+      "GET /admin/api/audit": { entries: [] },
+    });
     expect((await getJson("/admin/api/audit?limit=5")).body).toEqual({ entries: ["five"] });
     expect((await getJson("/admin/api/audit?limit=9")).body).toEqual({ entries: [] });
   });

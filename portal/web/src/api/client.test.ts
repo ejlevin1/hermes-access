@@ -85,9 +85,16 @@ describe("apiPost", () => {
 
   it("maps a 409 owned reply", async () => {
     mockApi({
-      "POST /admin/api/changes": reply(409, { error: { code: "owned", message: "owned by app:example-app" } }),
+      "POST /admin/api/changes": reply(409, {
+        error: { code: "owned", message: "owned by app:example-app" },
+      }),
     });
     const result = await apiPost("/admin/api/changes", { ops: [] });
-    expect(result).toMatchObject({ ok: false, kind: "owned", status: 409, message: "owned by app:example-app" });
+    expect(result).toMatchObject({
+      ok: false,
+      kind: "owned",
+      status: 409,
+      message: "owned by app:example-app",
+    });
   });
 });

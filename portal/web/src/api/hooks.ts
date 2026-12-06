@@ -44,6 +44,7 @@ export function useResource<T>(path: string | null): Resource<T> {
   }, []);
 
   // A snapshot from an earlier path or tick means the current request is still in flight.
-  if (snap === null || snap.key !== key) return { state: "loading", data: undefined, error: undefined, reload };
+  if (snap === null || snap.key !== key)
+    return { state: "loading", data: undefined, error: undefined, reload };
   return { state: snap.state, data: snap.data, error: snap.error, reload };
 }

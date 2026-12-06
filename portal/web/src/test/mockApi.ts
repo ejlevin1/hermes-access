@@ -86,7 +86,10 @@ export function mockApi(routes: MockRoutes): MockApi {
   }
 
   const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-    const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, "http://portal.test");
+    const url = new URL(
+      typeof input === "string" ? input : input instanceof URL ? input.href : input.url,
+      "http://portal.test",
+    );
     const method = (init?.method ?? "GET").toUpperCase();
     const req: MockRequest = {
       method,

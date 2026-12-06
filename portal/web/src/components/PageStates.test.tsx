@@ -78,11 +78,14 @@ describe("ErrorState", () => {
     expect(screen.getByRole("heading", { name: "Not found" })).toBeInTheDocument();
   });
 
-  it.each<ApiErrorKind>(["other", "generation_moved"])("%s: generic error with the message and retry", (kind) => {
-    renderWithProviders(<ErrorState error={err(kind, "Boom.")} onRetry={() => undefined} />);
-    expect(screen.getByRole("alert")).toHaveTextContent("Boom.");
-    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
-  });
+  it.each<ApiErrorKind>(["other", "generation_moved"])(
+    "%s: generic error with the message and retry",
+    (kind) => {
+      renderWithProviders(<ErrorState error={err(kind, "Boom.")} onRetry={() => undefined} />);
+      expect(screen.getByRole("alert")).toHaveTextContent("Boom.");
+      expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    },
+  );
 
   it("uses the requested heading level", () => {
     renderWithProviders(<ErrorState error={err("auth")} level={1} />);

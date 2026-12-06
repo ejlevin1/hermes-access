@@ -179,7 +179,10 @@ export const makeAppBody = (o: Over<AppBody> = {}): AppBody => ({
   manifest_v: 2,
   ...o,
 });
-export const makeAppsResponse = (o: Over<AppsResponse> = {}): AppsResponse => ({ apps: [makeAppBody()], ...o });
+export const makeAppsResponse = (o: Over<AppsResponse> = {}): AppsResponse => ({
+  apps: [makeAppBody()],
+  ...o,
+});
 export const makeLinkBody = (o: Over<LinkBody> = {}): LinkBody => ({
   id: "example-app",
   title: "Example app",
@@ -215,7 +218,12 @@ export const makeAuditEntryBody = (o: Over<AuditEntryBody> = {}): AuditEntryBody
   via: "portal",
   ...o,
 });
-export const makeAuditQuery = (o: Over<AuditQuery> = {}): AuditQuery => ({ limit: 100, since: null, who: null, ...o });
+export const makeAuditQuery = (o: Over<AuditQuery> = {}): AuditQuery => ({
+  limit: 100,
+  since: null,
+  who: null,
+  ...o,
+});
 export const makeAuditResponse = (o: Over<AuditResponse> = {}): AuditResponse => ({
   entries: [makeAuditEntryBody()],
   ...o,
@@ -307,7 +315,9 @@ export const makeSetDefaultRolesOp = (o: Over<SetDefaultRolesOp> = {}): SetDefau
   roles: ["household"],
   ...o,
 });
-export const makeApplyDefaultRolesToAllOp = (o: Over<ApplyDefaultRolesToAllOp> = {}): ApplyDefaultRolesToAllOp => ({
+export const makeApplyDefaultRolesToAllOp = (
+  o: Over<ApplyDefaultRolesToAllOp> = {},
+): ApplyDefaultRolesToAllOp => ({
   op: "apply_default_roles_to_all",
   ...o,
 });

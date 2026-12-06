@@ -47,7 +47,9 @@ async function main() {
       const have = await readFile(path, "utf8").catch(() => null);
       if (have !== want) {
         drift += 1;
-        console.error(`gen:api: ${relative(web, path)} is ${have === null ? "missing" : "stale"} (run npm run gen:api)`);
+        console.error(
+          `gen:api: ${relative(web, path)} is ${have === null ? "missing" : "stale"} (run npm run gen:api)`,
+        );
       }
     } else {
       await mkdir(dirname(path), { recursive: true });
