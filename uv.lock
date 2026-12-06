@@ -917,6 +917,7 @@ wheels = [
 
 [[package]]
 name = "hermes-access-admin"
+version = "0.1.3"
 source = { editable = "packages/hermes-access-admin" }
 dependencies = [
     { name = "hermes-access-client" },
@@ -927,20 +928,24 @@ requires-dist = [{ name = "hermes-access-client", editable = "packages/hermes-ac
 
 [[package]]
 name = "hermes-access-cli"
+version = "0.1.3"
 source = { editable = "packages/hermes-access-cli" }
 dependencies = [
     { name = "hermes-access-admin" },
+    { name = "hermes-access-client" },
     { name = "typer" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "hermes-access-admin", editable = "packages/hermes-access-admin" },
+    { name = "hermes-access-client", editable = "packages/hermes-access-client" },
     { name = "typer", specifier = ">=0.12" },
 ]
 
 [[package]]
 name = "hermes-access-client"
+version = "0.1.3"
 source = { editable = "packages/hermes-access-client" }
 dependencies = [
     { name = "cedarpy" },
@@ -959,16 +964,19 @@ requires-dist = [
 
 [[package]]
 name = "hermes-access-plugin"
+version = "0.1.3"
 source = { editable = "plugin" }
 dependencies = [
     { name = "cryptography" },
     { name = "hermes-access-admin" },
+    { name = "hermes-access-client" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "cryptography", specifier = ">=43" },
     { name = "hermes-access-admin", editable = "packages/hermes-access-admin" },
+    { name = "hermes-access-client", editable = "packages/hermes-access-client" },
 ]
 
 [[package]]

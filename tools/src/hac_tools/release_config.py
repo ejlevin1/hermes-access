@@ -8,7 +8,7 @@ from typing import cast
 
 import yaml
 
-from hac_tools.release import specifier_admits
+from hac_tools.release_versions import lockstep_problems
 
 SHA_RE = re.compile(r"^[^@\s]+@[0-9a-f]{40}$")
 ANNOTATION = "x-release-please-version"
@@ -143,11 +143,6 @@ def _plugin_problems(root: Path, manifest_version: str) -> list[str]:
     admin = [d for d in dep_list if d.startswith(ADMIN)]
     if len(admin) != 1:
         return [*problems, f"release-config: {rel}: expected exactly one {ADMIN} requirement"]
-    spec = admin[0].removeprefix(ADMIN).strip().strip("\"'")
-    if not specifier_admits(spec, manifest_version):
-        problems.append(
-            f"release-config: {rel}: {admin[0]} does not admit manifest version {manifest_version}"
-        )
     hits = [ln for ln in text.splitlines() if ln.lstrip().startswith("version:")]
     if not hits or any(ANNOTATION not in ln for ln in hits):
         problems.append(f"release-config: {rel}: the version line lacks # {ANNOTATION}")
@@ -165,11 +160,12 @@ def _config_problems(config: JsonMap) -> list[str]:
         problems.append(f"release-config: {rel}: include-component-in-tag must be false")
     if root_pkg.get("include-v-in-tag") is not True:
         problems.append(f"release-config: {rel}: include-v-in-tag must be true")
-    extra = cast("list[object]", root_pkg.get("extra-files") or [])
-    paths = [_mapping(e).get("path", e) for e in extra]
-    if paths != ["plugin/plugin.yaml"]:
-        problems.append(f"release-config: {rel}: extra-files must be exactly plugin/plugin.yaml")
     return problems
+
+
+def _extra_files(config: JsonMap) -> list[object]:
+    extra = _mapping(_mapping(config.get("packages")).get(".")).get("extra-files")
+    return cast("list[object]", extra) if isinstance(extra, list) else []
 
 
 def _please_problems(facts: WorkflowFacts, rel: str) -> list[str]:
@@ -246,6 +242,7 @@ def check_release_config(request: ReleaseConfigRequest) -> list[str]:
             problems.append("release-config: .release-please-manifest.json: must hold only the `.` package")
         problems += _config_problems(config)
         problems += _plugin_problems(root, version)
+        problems += lockstep_problems(root, _extra_files(config), version)
         problems += _workflow_problems(root)
     except _Problem as exc:
         return [str(exc)]
