@@ -1,0 +1,4 @@
+{
+  "files": [],
+  "references": [{ "path": "./tsconfig.hermes.json" }, { "path": "./tsconfig.app.json" }]
+}
