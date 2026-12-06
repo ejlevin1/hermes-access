@@ -29,7 +29,8 @@
         {"type": "generic", "path": "plugin/pyproject.toml"},
         {"type": "generic", "path": "packages/hermes-access-admin/pyproject.toml"},
         {"type": "generic", "path": "packages/hermes-access-cli/pyproject.toml"},
-        {"type": "generic", "path": "packages/hermes-access-client/pyproject.toml"}
+        {"type": "generic", "path": "packages/hermes-access-client/pyproject.toml"},
+        {"type": "generic", "path": "portal/backend/pyproject.toml"}
       ]
     }
   }
