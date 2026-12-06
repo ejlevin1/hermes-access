@@ -1,12 +1,12 @@
     [project]
     name = "hermes-access-admin"
-    version = "0.1.6" # x-release-please-version
+    version = "0.1.7" # x-release-please-version
     description = "Admin services for hermes-access: store, validation, impact reports, snapshot publishing, audit."
     readme = "README.md"
     license = "MIT"
     requires-python = ">=3.11"
     dependencies = [
-      "hermes-access-client==0.1.6", # x-release-please-version
+      "hermes-access-client==0.1.7", # x-release-please-version
     ]
     classifiers = [
       "Programming Language :: Python :: 3 :: Only",

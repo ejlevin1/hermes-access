@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.1.7](https://github.com/ejlevin1/hermes-access/compare/v0.1.6...v0.1.7) (2026-12-06)
+
+
+### Features
+
+* **portal:** add the app shell, routes, stub pages, ChangeFlow and EntityPicker ([20b79c6](https://github.com/ejlevin1/hermes-access/commit/20b79c6d697d60c3a2947f80300bbc5d33b26f37))
+* **portal:** add the Apps, Check access and Audit admin pages ([c5e9bd6](https://github.com/ejlevin1/hermes-access/commit/c5e9bd6779ae5560497b2a888ed7045a4a7f966e))
+* **portal:** add the Grants and Links admin pages ([c5e5503](https://github.com/ejlevin1/hermes-access/commit/c5e5503a90f6b7ac1cd1b505e8db506493c54b48))
+* **portal:** add the hermes-access-portal BFF skeleton ([b698deb](https://github.com/ejlevin1/hermes-access/commit/b698deb6f262fd5fd53000b2564b6a4c936d9e1a))
+* **portal:** add the web app tooling, API client and shared test utilities ([7229a72](https://github.com/ejlevin1/hermes-access/commit/7229a7229fda6ddab694b06d475cf909d0dc913b))
+* **portal:** build the landing page with app cards, stale banner and retry ([25ece97](https://github.com/ejlevin1/hermes-access/commit/25ece971a0498c8445c5d753a6af3001ab2b2914))
+* **portal:** build the portal image, run it from a digest-pinned release tag ([257cf5d](https://github.com/ejlevin1/hermes-access/commit/257cf5dd19e085acf6073207e2e16c8101d075bc))
+* **portal:** build the Users, Roles, Groups and Default roles pages ([4562cba](https://github.com/ejlevin1/hermes-access/commit/4562cba0dcd7877da27c60211263be6c7e8c653c))
+* **portal:** implement the BFF proxy, landing, Entra sync, JWT verifier and static site ([f956c76](https://github.com/ejlevin1/hermes-access/commit/f956c76781d12f9da6068c8a321124e3a3b829ed))
+* **portal:** run the Entra sync scheduler and drain landing in the app lifespan ([56c3299](https://github.com/ejlevin1/hermes-access/commit/56c329963ceb20dc3af4003629f2091fcdac9e79))
+
+
+### Bug Fixes
+
+* **portal:** settle dialog before change-preview docs shot; fakes use user_id; drop dead landing assertion ([475f38a](https://github.com/ejlevin1/hermes-access/commit/475f38aaa6bda6aa23414fae416b0fc45298333b))
+
 ## [0.1.6](https://github.com/ejlevin1/hermes-access/compare/v0.1.5...v0.1.6) (2026-12-06)
 
 

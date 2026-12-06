@@ -1,5 +1,5 @@
 name: hermes-access
-version: 0.1.6 # x-release-please-version
+version: 0.1.7 # x-release-please-version
 manifest_version: 2
 kind: standalone
 description: >-
@@ -32,6 +32,6 @@ provides_tools:
   - access_default_roles_set
   - access_default_roles_apply
 python_dependencies:
-  - "hermes-access-admin==0.1.6" # x-release-please-version
-  - "hermes-access-client==0.1.6" # x-release-please-version
+  - "hermes-access-admin==0.1.7" # x-release-please-version
+  - "hermes-access-client==0.1.7" # x-release-please-version
   - "cryptography>=43"
