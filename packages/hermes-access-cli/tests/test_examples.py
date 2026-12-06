@@ -39,10 +39,6 @@ def test_example_manifest_v2_parses_with_roles_and_launcher() -> None:
     assert manifest.launcher.roles == ("example-app-staff",)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="needs: cli/validate.py parses v1 only; use parse_any_manifest (OPEN in the docs lane report)",
-)
 def test_example_manifest_v2_validates_offline_with_cli() -> None:
     manifest = ROOT / "examples" / "manifests" / "example-app-v2.json"
     result = CliRunner().invoke(app, ["validate", "manifest", str(manifest), "--offline"])

@@ -13,7 +13,8 @@ from hermes_access_admin.services.validator import (
     validate_snapshot,
 )
 from hermes_access_client.domain.hermes_schema import merged_schema
-from hermes_access_client.domain.manifest import Manifest, parse_manifest
+from hermes_access_client.domain.manifest import Manifest
+from hermes_access_client.domain.manifest_v2 import manifest_v1_view, parse_any_manifest
 from hermes_access_client.domain.snapshot import PolicyText
 from pydantic import TypeAdapter, ValidationError
 
@@ -46,7 +47,7 @@ def load_policies(path: Path) -> tuple[PolicyText, ...]:
 
 def manifest_report(path: Path, admin: AdminApi | None) -> ValidationReport:
     """Delegate: validate a manifest offline (``admin`` None) or against the apps in the store."""
-    manifest = parse_manifest(read_document(path))
+    manifest = manifest_v1_view(parse_any_manifest(read_document(path)))
     return validate_manifest(manifest, registered_manifests(admin, manifest))
 
 
@@ -55,7 +56,7 @@ def registered_manifests(admin: AdminApi | None, manifest: Manifest) -> tuple[Ma
     if admin is None:
         return ()
     others = (a for a in admin.list_apps() if a.name != manifest.app)
-    return tuple(parse_manifest(json.loads(a.manifest_json)) for a in others)
+    return tuple(manifest_v1_view(parse_any_manifest(json.loads(a.manifest_json))) for a in others)
 
 
 def finish(report: ValidationReport, fmt: Format) -> None:
