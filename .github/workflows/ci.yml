@@ -18,8 +18,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
-        python: ["3.11", "3.12", "3.13", "3.14"]
+        include:
+          - {os: ubuntu-latest, python: "3.11"} # the requires-python floor
+          - {os: ubuntu-latest, python: "3.14"} # the Python the Hermes gateway runs
+          - {os: macos-latest, python: "3.14"} # the gateway's platform
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
