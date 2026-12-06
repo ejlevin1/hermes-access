@@ -21,7 +21,7 @@ This repository is PUBLIC.
 6. **Tests first.** Services are tested against in-memory fakes of every port; adapters get thin integration tests;
    new snapshot sources/sinks must pass the shared contract kit. Performance targets are tests (`-m perf`).
 7. **Commits follow Conventional Commits 1.0** (`feat`, `fix`, `docs`, `refactor`, `perf`, `test`, `build`, `ci`,
-   `chore`, `revert`; `!` for breaking). Versions come from git tags (hatch-vcs); never edit a version by hand.
+   `chore`, `revert`; `!` for breaking). Release-please owns versions, tags and CHANGELOG.md (feat/fix make releases); never edit a version, the CHANGELOG, `.release-please-manifest.json` or `plugin/plugin.yaml`'s version lines by hand (`docs/RELEASING.md`).
 8. **Security model:** deny by default; explicit forbid beats permit; user facts (roles, memberships, attributes)
    come only from the store and verified identity, never from the calling app; unknown snapshot version = keep the
    last good one and fail closed.

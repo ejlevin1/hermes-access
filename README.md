@@ -12,7 +12,7 @@ Policies are [Cedar](https://www.cedarpolicy.com/); decisions are made in-proces
 | [`hermes-access-cli`](packages/hermes-access-cli/README.md) | The `hermes-access` command for operators and CI. |
 | [`plugin/`](docs/plugin.md) | Headless Hermes plugin with opt-in agent tools for management. |
 
-All packages share one version (from the git tag).
+All packages share one version, released through release-please: see [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Quick start
 
