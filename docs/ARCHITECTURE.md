@@ -50,6 +50,14 @@ role, policy, link and edge; see [ownership.md](ownership.md). The plugin also s
 ([api.md](api.md)) through the same admin, the only writer. The snapshot v1 shape does not change: disabled users are
 simply left out of it.
 
+The portal is a separate container (`portal/`, image `ghcr.io/ejlevin1/hermes-access-portal`): a FastAPI BFF that
+serves the React UI and forwards each request, with the user's Cloudflare Access JWT and a portal token, to the
+plugin's `/access/v1`; it never authorises itself. See [portal.md](portal.md).
+
+```
+browser -> Cloudflare Access -> nginx -> portal BFF -> /access/v1 (plugin on the Hermes gateway) -> admin
+```
+
 ## The hot path
 
 `AccessClient.is_authorized` and `allowed` run entirely in memory:
