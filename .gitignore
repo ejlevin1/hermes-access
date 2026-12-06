@@ -14,3 +14,4 @@ hermes-access-control.yaml
 *.snapshot.json
 data/
 .DS_Store
+portal/deploy/.env
