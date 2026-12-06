@@ -21,6 +21,7 @@ from hermes_access_admin.domain.changes import (
 )
 from hermes_access_admin.domain.errors import (
     ConflictError,
+    GenerationMovedError,
     NotFoundError,
     PublishError,
     ValidationFailedError,
@@ -328,3 +329,50 @@ def test_unknown_names_raise_not_found(env: Env) -> None:
     ):
         with pytest.raises(NotFoundError):
             call()
+
+
+# -- store v2 contract (lane contract) ---------------------------------------------------------------
+
+
+def test_apply_with_a_moved_expected_generation_writes_nothing(env: Env) -> None:
+    env.apply(*_family_can_view())
+    generation = env.service.generation()
+    with pytest.raises(GenerationMovedError) as caught:
+        env.service.apply(
+            ChangeSet(ops=(AssignMembership(member=BOB, parent=FAMILY),)),
+            dry_run=False,
+            actor=ACTOR,
+            reason="stale",
+            expected_generation=generation - 1,
+        )
+    assert (caught.value.expected, caught.value.actual) == (generation - 1, generation)
+    assert env.service.generation() == generation
+
+
+def test_apply_with_the_current_expected_generation_applies(env: Env) -> None:
+    result = env.service.apply(
+        ChangeSet(ops=_family_can_view()),
+        dry_run=False,
+        actor=ACTOR,
+        reason="fresh",
+        expected_generation=env.service.generation(),
+    )
+    assert result.applied
+
+
+def test_v2_reads_default_on_a_fresh_store(env: Env) -> None:
+    assert env.service.default_roles() == ()
+    assert env.service.list_links() == ()
+    assert env.service.generation() == 0
+
+
+@pytest.mark.parametrize("call", ["provision", "user_view", "list_users", "visible_links"])
+def test_v2_use_cases_are_stubs_until_lane_admin(env: Env, call: str) -> None:
+    calls: dict[str, Callable[[], object]] = {
+        "provision": lambda: env.service.provision("alice@example.com", name=None, actor=ACTOR),
+        "user_view": lambda: env.service.user_view("alice@example.com"),
+        "list_users": env.service.list_users,
+        "visible_links": lambda: env.service.visible_links("alice@example.com"),
+    }
+    with pytest.raises(NotImplementedError):
+        calls[call]()
