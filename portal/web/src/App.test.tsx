@@ -36,7 +36,9 @@ describe("AppRoutes", () => {
 
   it("stub pages show an empty state", async () => {
     mockApi({ "GET /api/me": makeMeResponse() });
-    renderWithProviders(<AppRoutes />, { path: "/admin/roles" });
-    expect(await screen.findByRole("heading", { level: 2, name: "No roles yet" })).toBeInTheDocument();
+    renderWithProviders(<AppRoutes />, { path: "/admin/apps" });
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "No apps registered yet" }),
+    ).toBeInTheDocument();
   });
 });
