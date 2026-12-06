@@ -51,14 +51,22 @@ class FakeRunner:
         return self.result
 
 
+def env_path(root: Path) -> Path:
+    return root / "home/.hermes/hermes-access-portal.env"
+
+
 def write_env(root: Path, values: Mapping[str, str]) -> None:
-    (root / "portal/deploy").mkdir(parents=True, exist_ok=True)
+    path = env_path(root)
+    path.parent.mkdir(parents=True, exist_ok=True)
     text = "# comment\n\n" + "".join(f"{k}={v}\n" for k, v in values.items())
-    (root / "portal/deploy/.env").write_text(text, encoding="utf-8")
+    path.write_text(text, encoding="utf-8")
+    path.chmod(0o600)
 
 
 def request(root: Path, token_file: Path | None = None) -> PortalRequest:
-    return PortalRequest(root=root, base_env={"PATH": "/bin"}, op_token_file=token_file)
+    return PortalRequest(
+        root=root, base_env={"PATH": "/bin"}, env_file=env_path(root), op_token_file=token_file
+    )
 
 
 def test_parse_env_file_skips_comments_and_does_not_expand() -> None:
@@ -140,10 +148,12 @@ def test_up_argv_and_token_in_env_only(tmp_path: Path) -> None:
         "op",
         "run",
         "--env-file",
-        str(tmp_path / "portal/deploy/.env"),
+        str(env_path(tmp_path)),
         "--",
         "docker",
         "compose",
+        "--env-file",
+        str(env_path(tmp_path)),
         "-f",
         str(tmp_path / "portal/deploy/compose.yml"),
         "--project-directory",
@@ -180,6 +190,8 @@ def test_down_and_status_argv(tmp_path: Path) -> None:
     base = [
         "docker",
         "compose",
+        "--env-file",
+        str(env_path(tmp_path)),
         "-f",
         str(tmp_path / "portal/deploy/compose.yml"),
         "--project-directory",

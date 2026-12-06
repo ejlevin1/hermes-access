@@ -1,5 +1,9 @@
 name: hermes-access-portal
 
+# No secrets or host paths here. `./hacdev portal ...` passes the host env file explicitly
+# (`docker compose --env-file`, default ~/.hermes/hermes-access-portal.env), so compose never reads a
+# `.env` from this checkout.
+
 # Environment of the real portal, declared once. The placeholder does not use it (a process gets only the
 # secrets it uses); the portal build attaches it to the portal service with `environment: *portal-env`.
 x-portal-env: &portal-env
