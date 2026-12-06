@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 from collections.abc import AsyncGenerator, Mapping
@@ -53,6 +54,7 @@ def create_app(  # noqa: PLR0913 - the composition root takes every port by keyw
         verifier=verifier,
         clock=clock,
         interval_seconds=settings.sync_interval_seconds,
+        graph_configured=settings.graph_configured,
     )
     proxy = ProxyService(
         gateway=gateway,
@@ -60,16 +62,25 @@ def create_app(  # noqa: PLR0913 - the composition root takes every port by keyw
         configured=settings.gateway_configured,
         graph_configured=settings.graph_configured,
     )
-    landing = LandingService(gateway=gateway, cache=cache, sync=sync, clock=clock)
+    landing = LandingService(
+        gateway=gateway, cache=cache, sync=sync, clock=clock, configured=settings.gateway_configured
+    )
     scheduler = SyncScheduler(sync=sync, clock=clock, interval_seconds=settings.sync_interval_seconds)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
+        task: asyncio.Task[None] | None = None
         if settings.scheduler_enabled:
             logger.info("entra sync scheduler: every %ss", settings.sync_interval_seconds)
-            # The bff lane starts `scheduler.run_forever()` here and stops it on shutdown.
-        yield
-        logger.debug("portal shutdown (scheduler %r)", scheduler)
+            task = asyncio.create_task(scheduler.run_forever())
+        try:
+            yield
+        finally:
+            scheduler.stop()
+            if task is not None:
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+            await landing.drain()
 
     app = FastAPI(
         title="hermes-access portal",
