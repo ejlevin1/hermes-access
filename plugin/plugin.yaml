@@ -14,6 +14,9 @@ provides_tools:
   - access_check
   - access_audit
   - access_impact
+  - access_users
+  - access_links
+  - access_default_roles
   - access_assign
   - access_remove
   - access_set_attr
@@ -22,5 +25,12 @@ provides_tools:
   - access_policy_disable
   - access_policy_remove
   - access_app_register
+  - access_grant
+  - access_link_upsert
+  - access_link_remove
+  - access_user_state
+  - access_default_roles_set
+  - access_default_roles_apply
 python_dependencies:
   - "hermes-access-admin>=0.1.0,<0.2.0"
+  - "cryptography>=43"

@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from hermes_access_admin.domain.changes import Actor, ChangeSet
+from hermes_access_admin.domain.records import LinkRecord
 from hermes_access_admin.domain.reports import (
     AppRecord,
     AuditEntry,
@@ -20,8 +21,10 @@ from hermes_access_admin.domain.reports import (
     ImpactReport,
     PolicyRecord,
     PolicyTestResult,
+    ProvisionResult,
     PublishResult,
     SyncReport,
+    UserView,
 )
 from hermes_access_client.domain.refs import ActionRef, EntityRef
 
@@ -51,6 +54,10 @@ class InMemoryAdmin:
         self.impacted: list[ChangeSet] = []
         self.test_ids: list[str | None] = []
         self.healthy = True
+        self.refuse: Exception | None = None
+        self.expected: list[int | None] = []
+        self.provisioned: list[Actor] = []
+        self.defaults: tuple[str, ...] = ("member",)
 
     def written(self) -> bool:
         """True when any call could have written (a real ``apply`` or ``publish``)."""
@@ -68,8 +75,19 @@ class InMemoryAdmin:
         self.calls.append(f"show_entity:{kind}:{id}")
         return EntityRecord(ref=ALICE, attrs={"tier": "gold"}, parents=(EntityRef("Hermes::Role", "admin"),))
 
-    def apply(self, change: ChangeSet, *, dry_run: bool, actor: Actor, reason: str) -> ChangeResult:
+    def apply(
+        self,
+        change: ChangeSet,
+        *,
+        dry_run: bool,
+        actor: Actor,
+        reason: str,
+        expected_generation: int | None = None,
+    ) -> ChangeResult:
         self.calls.append("apply")
+        self.expected.append(expected_generation)
+        if self.refuse is not None:
+            raise self.refuse
         self.applies.append(AppliedChange(change=change, dry_run=dry_run, actor=actor, reason=reason))
         entry = ImpactEntry(
             principal="alice@example.com",
@@ -140,3 +158,32 @@ class InMemoryAdmin:
     def show_app(self, name: str) -> AppRecord:
         self.calls.append(f"show_app:{name}")
         return AppRecord(name=name, namespace="ExampleApp", manifest_json="{}")
+
+    def provision(self, email: str, *, name: str | None, actor: Actor) -> ProvisionResult:
+        self.calls.append(f"provision:{email}")
+        self.provisioned.append(actor)
+        return ProvisionResult(user=UserView(email=email, state="active", name=name), provisioned=True)
+
+    def user_view(self, email: str) -> UserView:
+        self.calls.append(f"user_view:{email}")
+        return UserView(email=email, state="active", roles=("member",))
+
+    def list_users(self) -> tuple[UserView, ...]:
+        self.calls.append("list_users")
+        return (UserView(email="alice@example.com", state="active", roles=("member",)),)
+
+    def list_links(self) -> tuple[LinkRecord, ...]:
+        self.calls.append("list_links")
+        return (LinkRecord(id="docs", title="Docs", url="https://example.com/docs"),)
+
+    def visible_links(self, email: str) -> tuple[LinkRecord, ...]:
+        self.calls.append(f"visible_links:{email}")
+        return self.list_links()
+
+    def default_roles(self) -> tuple[str, ...]:
+        self.calls.append("default_roles")
+        return self.defaults
+
+    def generation(self) -> int:
+        self.calls.append("generation")
+        return 7
