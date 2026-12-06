@@ -1,5 +1,6 @@
 """release-check against fake dist directories."""
 
+import json
 import re
 from pathlib import Path
 
@@ -153,18 +154,27 @@ def test_absent_version_file_is_not_required(tmp_path: Path) -> None:
     assert version_request(tmp_path, None) == []
 
 
-def test_release_please_rewrite_moves_both_plugin_lines(tmp_path: Path) -> None:
-    """The generic updater rewrites each semver on lines carrying the annotation, nothing else."""
+def test_release_please_rewrite_moves_plugin_version_line(tmp_path: Path) -> None:
+    """The generic updater rewrites the semver on the annotated line only; the admin range stays."""
     repo_plugin = Path(__file__).resolve().parents[2] / "plugin" / "plugin.yaml"
     lines = repo_plugin.read_text(encoding="utf-8").splitlines()
     annotated = [line for line in lines if "x-release-please-version" in line]
-    assert len(annotated) == len(("version", "admin pin"))
+    assert len(annotated) == 1
     rewritten = [
-        re.sub(r"\d+\.\d+\.\d+", "9.8.7", line) if "x-release-please-version" in line else line
+        re.sub(r"\d+\.\d+\.\d+", "0.1.9", line) if "x-release-please-version" in line else line
         for line in lines
     ]
     (tmp_path / "plugin.yaml").write_text("\n".join(rewritten) + "\n")
-    make_dist(tmp_path, "9.8.7")
-    request = ReleaseRequest(tag="v9.8.7", dist=tmp_path / "dist", plugin_yaml=tmp_path / "plugin.yaml")
+    make_dist(tmp_path, "0.1.9")
+    request = ReleaseRequest(tag="v0.1.9", dist=tmp_path / "dist", plugin_yaml=tmp_path / "plugin.yaml")
     assert check_release(request) == []
     assert [a for a, b in zip(lines, rewritten, strict=True) if a != b] == annotated
+
+
+def test_plugin_yaml_extra_file_is_generic_only() -> None:
+    """A plain string .yaml extra-file makes release-please re-dump the YAML and drop the annotations."""
+    root = Path(__file__).resolve().parents[2]
+    config = json.loads((root / "release-please-config.json").read_text(encoding="utf-8"))
+    extras = config["packages"]["."]["extra-files"]
+    assert {"type": "generic", "path": "plugin/plugin.yaml"} in extras
+    assert all(isinstance(extra, dict) for extra in extras)

@@ -23,4 +23,4 @@ provides_tools:
   - access_policy_remove
   - access_app_register
 python_dependencies:
-  - "hermes-access-admin==0.1.1" # x-release-please-version
+  - "hermes-access-admin>=0.1.0,<0.2.0"
