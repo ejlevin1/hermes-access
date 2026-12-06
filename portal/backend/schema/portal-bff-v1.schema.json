@@ -1,0 +1,307 @@
+{
+  "$defs": {
+    "AppLinkBody": {
+      "additionalProperties": false,
+      "description": "A landing link the caller may see.",
+      "properties": {
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "icon": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Icon"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "url": {
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "url"
+      ],
+      "title": "AppLinkBody",
+      "type": "object"
+    },
+    "PortalAppsResponse": {
+      "additionalProperties": false,
+      "description": "``GET /api/me/apps``: the caller's links; ``stale`` when served from the last-good cache.",
+      "properties": {
+        "apps": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/AppLinkBody"
+          },
+          "title": "Apps",
+          "type": "array"
+        },
+        "cached_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cached At"
+        },
+        "stale": {
+          "default": false,
+          "title": "Stale",
+          "type": "boolean"
+        }
+      },
+      "title": "PortalAppsResponse",
+      "type": "object"
+    },
+    "PortalErrorBody": {
+      "additionalProperties": false,
+      "description": "BFF-originated errors: ``{\"error\": {\"code\", \"message\"}}`` (the shape of the plugin's ``ErrorBody``).",
+      "properties": {
+        "error": {
+          "$ref": "#/$defs/PortalErrorDetail"
+        }
+      },
+      "required": [
+        "error"
+      ],
+      "title": "PortalErrorBody",
+      "type": "object"
+    },
+    "PortalErrorDetail": {
+      "additionalProperties": false,
+      "description": "A machine ``code`` and a human ``message``.",
+      "properties": {
+        "code": {
+          "enum": [
+            "gateway_unreachable",
+            "gateway_error",
+            "graph_unavailable",
+            "not_configured",
+            "not_found",
+            "bad_request"
+          ],
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "PortalErrorDetail",
+      "type": "object"
+    },
+    "PortalHealth": {
+      "additionalProperties": false,
+      "description": "``GET /healthz`` (no auth, no secrets; 200 even when the gateway is down).",
+      "properties": {
+        "gateway": {
+          "enum": [
+            "reachable",
+            "unreachable",
+            "unconfigured"
+          ],
+          "title": "Gateway",
+          "type": "string"
+        },
+        "graph_configured": {
+          "title": "Graph Configured",
+          "type": "boolean"
+        },
+        "status": {
+          "const": "ok",
+          "default": "ok",
+          "title": "Status",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "gateway",
+        "graph_configured"
+      ],
+      "title": "PortalHealth",
+      "type": "object"
+    },
+    "PortalSyncRequest": {
+      "additionalProperties": false,
+      "description": "``POST /admin/api/sync/entra``: the users to sync (empty = every non-disabled user).",
+      "properties": {
+        "emails": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Emails",
+          "type": "array"
+        }
+      },
+      "title": "PortalSyncRequest",
+      "type": "object"
+    },
+    "PortalSyncResult": {
+      "additionalProperties": false,
+      "description": "The outcome of one Entra sync run.",
+      "properties": {
+        "failed": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SyncIssue"
+          },
+          "title": "Failed",
+          "type": "array"
+        },
+        "skipped": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SyncIssue"
+          },
+          "title": "Skipped",
+          "type": "array"
+        },
+        "synced": {
+          "default": 0,
+          "title": "Synced",
+          "type": "integer"
+        }
+      },
+      "title": "PortalSyncResult",
+      "type": "object"
+    },
+    "PortalSyncStatus": {
+      "additionalProperties": false,
+      "description": "``GET /admin/api/sync/status``: scheduler configuration and the last run.",
+      "properties": {
+        "admin_session": {
+          "title": "Admin Session",
+          "type": "boolean"
+        },
+        "enabled": {
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "graph_configured": {
+          "title": "Graph Configured",
+          "type": "boolean"
+        },
+        "interval_seconds": {
+          "title": "Interval Seconds",
+          "type": "integer"
+        },
+        "last_error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Error"
+        },
+        "last_ok_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Ok At"
+        },
+        "last_run_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Run At"
+        },
+        "next_run_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Next Run At"
+        }
+      },
+      "required": [
+        "enabled",
+        "graph_configured",
+        "admin_session",
+        "interval_seconds"
+      ],
+      "title": "PortalSyncStatus",
+      "type": "object"
+    },
+    "SyncIssue": {
+      "additionalProperties": false,
+      "description": "One user a sync run skipped or failed, with a human reason (never secrets).",
+      "properties": {
+        "email": {
+          "title": "Email",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "email",
+        "reason"
+      ],
+      "title": "SyncIssue",
+      "type": "object"
+    }
+  },
+  "$id": "https://github.com/ejlevin1/hermes-access/blob/main/portal/backend/schema/portal-bff-v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "portal-bff-v1"
+}

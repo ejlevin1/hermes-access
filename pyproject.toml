@@ -1,6 +1,6 @@
 # uv workspace root (virtual): the packages live in packages/*; repo tooling is the separate tools/ project.
 [tool.uv.workspace]
-members = ["packages/*", "plugin"]
+members = ["packages/*", "plugin", "portal/backend"]
 
 # Dev resolves the plugin's PyPI-style admin/client pins from the workspace; plugin/pyproject.toml must not carry
 # sources (Hermes builds the plugin outside this workspace).
@@ -28,7 +28,10 @@ testpaths = [
   "packages/hermes-access-admin/tests",
   "packages/hermes-access-cli/tests",
   "plugin/tests",
+  "portal/backend/tests",
 ]
+# The portal harness (fakes.py, jwt_signer.py) is imported by the portal's tests as top-level modules.
+pythonpath = ["portal/backend/tests"]
 markers = [
   "perf: performance targets (run with -m perf)",
   "adapter: thin integration tests against real files, SQLite, Cedar",
@@ -69,13 +72,17 @@ max-returns = 6
 "packages/*/src/*/app.py" = ["TID251"]
 "plugin/hermes_access_plugin/adapters/**" = ["TID251"]
 "plugin/hermes_access_plugin/wiring.py" = ["TID251"]
+"portal/backend/src/*/adapters/**" = ["TID251"]
+"portal/backend/src/*/app.py" = ["TID251"]
+"portal/backend/src/*/healthcheck.py" = ["TID251"]
 "packages/*/src/*/cli/**" = ["T20", "FBT"]
 "plugin/tests/**" = ["ANN", "PLR2004", "TID251", "ARG", "FBT"]
 "packages/*/tests/**" = ["ANN", "PLR2004", "TID251", "ARG", "FBT"]
+"portal/backend/tests/**" = ["ANN", "PLR2004", "TID251", "ARG", "FBT"]
 "tools/**" = ["TID251", "T20", "FBT"]
 
 [tool.basedpyright]
-include = ["packages", "plugin"]
+include = ["packages", "plugin", "portal"]
 pythonVersion = "3.11"
 typeCheckingMode = "strict"
 reportAny = false
@@ -97,7 +104,7 @@ ignore-imports = true
 ignore-signatures = true
 
 [tool.importlinter]
-root_packages = ["hermes_access_client", "hermes_access_admin", "hermes_access_cli", "hermes_access_plugin"]
+root_packages = ["hermes_access_client", "hermes_access_admin", "hermes_access_cli", "hermes_access_plugin", "hermes_access_portal"]
 include_external_packages = false
 
 [[tool.importlinter.contracts]]
@@ -129,6 +136,26 @@ name = "admin imports no cli or plugin"
 type = "forbidden"
 source_modules = ["hermes_access_admin"]
 forbidden_modules = ["hermes_access_cli", "hermes_access_plugin"]
+
+[[tool.importlinter.contracts]]
+name = "portal layers"
+type = "layers"
+containers = ["hermes_access_portal"]
+layers = ["app", "api", "adapters", "services", "ports", "domain"]
+
+[[tool.importlinter.contracts]]
+name = "portal imports no admin, cli or plugin"
+type = "forbidden"
+source_modules = ["hermes_access_portal"]
+forbidden_modules = [
+  "hermes_access_admin",
+  "hermes_access_cli",
+  "hermes_access_plugin",
+  "hermes_access_client.app",
+  "hermes_access_client.adapters",
+  "hermes_access_client.services",
+  "hermes_access_client.ports",
+]
 
 [tool.commitizen]
 name = "cz_conventional_commits"
