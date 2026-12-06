@@ -105,7 +105,7 @@ def test_api_registers_before_the_tools_and_a_failure_keeps_the_tools(
     with caplog.at_level(logging.WARNING):
         register_tools(ctx, world.deps())
     assert order == ["api"]
-    assert len(ctx.tools) == 13
+    assert len(ctx.tools) == 22
     warnings = [r for r in caplog.records if r.levelname == "WARNING"]
     assert len(warnings) == 1
     assert "/access/v1" in warnings[0].getMessage()
