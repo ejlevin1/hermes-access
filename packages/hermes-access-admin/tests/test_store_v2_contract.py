@@ -44,8 +44,6 @@ from hermes_access_admin.domain.records import (
     app_owner,
 )
 from hermes_access_admin.domain.reports import EntityRecord, StoreState
-from hermes_access_admin.services.grants.links import visible_links
-from hermes_access_admin.services.grants.policy import grant_policy_text
 from hermes_access_admin.services.state_ops import apply_change
 from hermes_access_client.domain.manifest_v2 import ManifestV2
 from hermes_access_client.domain.refs import EntityRef
@@ -133,24 +131,6 @@ def test_old_ops_keep_v2_facts_of_untouched_rows() -> None:
     assert after.users == state.users
     assert after.membership_owners == state.membership_owners
     assert (after.default_roles, after.links) == (("family",), (LINK,))
-
-
-GRANTS_LANE_OPS = tuple(
-    op for op in NEW_OPS if op.op in {"grant_policy", "upsert_link", "remove_link", "sync_entra_groups"}
-)
-
-
-@pytest.mark.parametrize("op", GRANTS_LANE_OPS, ids=lambda op: op.op)
-def test_grants_lane_ops_dispatch_to_the_lane_stubs(op: ChangeOp) -> None:
-    with pytest.raises(NotImplementedError):
-        apply_change(StoreState(generation=0), ChangeSet(ops=(op,)))
-
-
-def test_grant_and_link_helpers_are_stubs() -> None:
-    with pytest.raises(NotImplementedError):
-        grant_policy_text(NEW_OPS[5])  # type: ignore[arg-type]
-    with pytest.raises(NotImplementedError):
-        visible_links(StoreState(generation=0), "alice@example.com")
 
 
 # -- migration v2 ------------------------------------------------------------------------------------
