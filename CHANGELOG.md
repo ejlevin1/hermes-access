@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.1.3](https://github.com/ejlevin1/hermes-access/compare/v0.1.2...v0.1.3) (2026-12-06)
+
+
+### Features
+
+* **admin:** add the store v2, API and plugin contract with stubs ([c1877c3](https://github.com/ejlevin1/hermes-access/commit/c1877c3408bc2896497b70bc871cc1884054fbe2))
+* **admin:** implement grant policies, landing links and the Entra group sync ([cb6e058](https://github.com/ejlevin1/hermes-access/commit/cb6e05801dd8a3a13bc2340eaf1724c3030c6100))
+* **admin:** implement store v2 persistence, ownership guard, users and Default roles ([c2fabbe](https://github.com/ejlevin1/hermes-access/commit/c2fabbe932750a8baebf29a3ee9a3c1457f84dfd))
+* **cli:** add defaults, link, user state/provision, grant and entra commands and agent tools ([aa4b818](https://github.com/ejlevin1/hermes-access/commit/aa4b818092bdbe39f0768d47cccf5741cda05ce4))
+* **plugin:** serve the /access/v1 API on the Hermes gateway ([98eabd9](https://github.com/ejlevin1/hermes-access/commit/98eabd976c00025a89ff49b53258c1df4f25a4bf))
+
+
+### Bug Fixes
+
+* **cli:** validate manifest accepts manifest v2 ([5d8db87](https://github.com/ejlevin1/hermes-access/commit/5d8db879cc32a0ac6023e87f68a58a25892d2e5d))
+* **plugin:** add cryptography to plugin.yaml python_dependencies; test: CLI wiring tests ([44e6144](https://github.com/ejlevin1/hermes-access/commit/44e61446164fcbf1e98971275b18eed05087cb0a))
+* **plugin:** key the API failed-auth limiter per caller, count only 401s ([f9aceb4](https://github.com/ejlevin1/hermes-access/commit/f9aceb4f1832d7da11b55b563dcb1e584ad41cac))
+
 ## [0.1.2](https://github.com/ejlevin1/hermes-access/compare/v0.1.1...v0.1.2) (2026-12-06)
 
 
