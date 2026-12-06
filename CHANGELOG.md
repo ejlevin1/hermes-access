@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.2](https://github.com/ejlevin1/hermes-access/compare/v0.1.1...v0.1.2) (2026-12-06)
+
+
+### Features
+
+* **release:** versions, tags and the changelog come from release-please ([addf00d](https://github.com/ejlevin1/hermes-access/commit/addf00de7466f161b73ee89a0dcedd08a0411db0))
+
+
+### Bug Fixes
+
+* **release:** keep plugin.yaml admin range and use the generic updater only ([779e55c](https://github.com/ejlevin1/hermes-access/commit/779e55c3ac2f983e2dee7a2b9b737bc8c1478861))
+
 ## 0.1.0 - 2026-12-04
 
 First release: client (Cedar decisions on a published snapshot), admin (store, validation, impact, publish), CLI and headless plugin.
