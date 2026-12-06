@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.4](https://github.com/ejlevin1/hermes-access/compare/v0.1.3...v0.1.4) (2026-12-06)
+
+
+### Bug Fixes
+
+* **packaging:** ship every package at one version with exact internal pins ([#4](https://github.com/ejlevin1/hermes-access/issues/4)) ([a6209bc](https://github.com/ejlevin1/hermes-access/commit/a6209bcf2db629fe75fa81ee5ea1c613f7cb3cf1))
+
 ## [0.1.3](https://github.com/ejlevin1/hermes-access/compare/v0.1.2...v0.1.3) (2026-12-06)
 
 
