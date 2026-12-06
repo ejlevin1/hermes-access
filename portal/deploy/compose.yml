@@ -1,0 +1,38 @@
+name: hermes-access-portal
+
+# Environment of the real portal, declared once. The placeholder does not use it (a process gets only the
+# secrets it uses); the portal build attaches it to the portal service with `environment: *portal-env`.
+x-portal-env: &portal-env
+  HERMES_ACCESS_GATEWAY_URL: ${HERMES_ACCESS_GATEWAY_URL}
+  HERMES_ACCESS_PORTAL_TOKEN: ${HERMES_ACCESS_PORTAL_TOKEN}
+  CF_ACCESS_TEAM_DOMAIN: ${CF_ACCESS_TEAM_DOMAIN}
+  CF_ACCESS_PORTAL_AUD: ${CF_ACCESS_PORTAL_AUD}
+  CF_ACCESS_ADMIN_AUD: ${CF_ACCESS_ADMIN_AUD}
+  ENTRA_TENANT_ID: ${ENTRA_TENANT_ID}
+  ENTRA_CLIENT_ID: ${ENTRA_CLIENT_ID}
+  ENTRA_CLIENT_SECRET: ${ENTRA_CLIENT_SECRET}
+
+services:
+  portal:
+    # Placeholder image; the portal build replaces it with the portal image pinned by digest.
+    image: nginxinc/nginx-unprivileged:stable-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
+    ports:
+      - "127.0.0.1:${PORTAL_PORT:-8790}:8080"
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/cache/nginx
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+    volumes:
+      - ./placeholder/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./placeholder/html:/usr/share/nginx/html:ro
