@@ -1,7 +1,17 @@
 # Releasing
 
 GitHub owns the version, the tag and `CHANGELOG.md` ([release-please](https://github.com/googleapis/release-please),
-manifest mode). The three packages (`hermes-access-client`, `-admin`, `-cli`) share one lockstep version.
+manifest mode). All packages (`hermes-access-client`, `-admin`, `-cli` and the plugin) share one lockstep version.
+
+## Lockstep versions and exact internal pins
+
+Every package declares a static `version = "X.Y.Z" # x-release-please-version`, and every dependency between them is an
+exact pin on its own annotated line (`"hermes-access-client==X.Y.Z", # x-release-please-version`): admin -> client,
+cli -> admin + client, plugin -> admin + client (`plugin/pyproject.toml` and `plugin/plugin.yaml`). Ranges are not
+allowed: a range let a gateway's stale lock keep client/admin 0.1.1 under plugin 0.1.3 (`No module named
+'hermes_access_client.domain.api_settings'`). Each of those files is a `generic` release-please extra-file, and
+`uv.lock` has one `toml` extra-file per package (`$.package[?(@.name=='<name>')].version`) so `uv sync --locked`
+still passes on the release PR. `./hacdev release-config-check` enforces all of it.
 
 ## The flow
 
@@ -9,8 +19,8 @@ manifest mode). The three packages (`hermes-access-client`, `-admin`, `-cli`) sh
    `perf`, `revert`, `deps`) appear in the changelog and make a release; `docs`, `test`, `ci`, `chore`, `refactor`,
    `build`, `style` do not.
 2. `release-please.yml` runs on every push to `main` and opens (or updates) a release PR titled
-   `chore(release): vX.Y.Z` with the next version, the `CHANGELOG.md` entry, and the `plugin/plugin.yaml` version
-   and `hermes-access-admin==X.Y.Z` pin.
+   `chore(release): vX.Y.Z` with the next version, the `CHANGELOG.md` entry, and every package version, internal
+   `==X.Y.Z` pin and `uv.lock` package version bumped together.
 3. Merge the release PR. release-please creates the tag `vX.Y.Z` and the GitHub Release.
 4. In the same run, the `publish` job dispatches `release.yml` for that tag
    (`gh workflow run release.yml --ref vX.Y.Z -f tag=vX.Y.Z`).
@@ -55,6 +65,6 @@ After 1.0 the usual rules apply (feat = minor, breaking = major).
 
 ## Never by hand
 
-Do not edit a version, `CHANGELOG.md`, `.release-please-manifest.json` or the version lines in
-`plugin/plugin.yaml`, and do not create tags. Fix the commit history going forward instead.
+Do not edit a version, `CHANGELOG.md`, `.release-please-manifest.json` or any `# x-release-please-version` line
+(package versions, internal pins, `plugin/plugin.yaml`), and do not create tags. Fix the commit history going forward instead.
 `./hacdev release-config-check` verifies the wiring.

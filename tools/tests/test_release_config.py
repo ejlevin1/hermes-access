@@ -1,6 +1,7 @@
 """release-config-check against tmp repo trees built from the real files."""
 
 import json
+import re
 import shutil
 from collections.abc import Callable
 from pathlib import Path
@@ -9,18 +10,29 @@ from typing import cast
 import pytest
 from hac_tools.cli import app
 from hac_tools.release_config import ReleaseConfigRequest, check_release_config
+from hac_tools.release_versions import lockstep_uv_lock_entry, workspace_members
 from typer.testing import CliRunner
 
 REPO = Path(__file__).resolve().parents[2]
 WORKFLOWS = ".github/workflows"
+MEMBERS = (
+    "packages/hermes-access-admin/pyproject.toml",
+    "packages/hermes-access-cli/pyproject.toml",
+    "packages/hermes-access-client/pyproject.toml",
+    "plugin/pyproject.toml",
+)
 FILES = (
     ".release-please-manifest.json",
     "release-please-config.json",
     "plugin/plugin.yaml",
+    "pyproject.toml",
+    "uv.lock",
+    *MEMBERS,
     f"{WORKFLOWS}/ci.yml",
     f"{WORKFLOWS}/release.yml",
     f"{WORKFLOWS}/release-please.yml",
 )
+CONFIG = "release-please-config.json"
 SETUP_UV = "astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d"
 
 
@@ -63,6 +75,20 @@ def edit_json(root: Path, rel: str, change: Callable[[dict[str, object]], None])
     path.write_text(json.dumps(data))
 
 
+def extra_files(root: Path) -> list[dict[str, str]]:
+    config = cast("dict[str, dict[str, dict[str, object]]]", json.loads((root / CONFIG).read_text()))
+    return cast("list[dict[str, str]]", config["packages"]["."]["extra-files"])
+
+
+def drop_extra_file(root: Path, entry: dict[str, str]) -> None:
+    def drop(data: dict[str, object]) -> None:
+        extras = cast("dict[str, dict[str, list[object]]]", data["packages"])["."]["extra-files"]
+        assert entry in extras, entry
+        extras.remove(entry)
+
+    edit_json(root, CONFIG, drop)
+
+
 def test_real_repo_files_pass() -> None:
     assert problems(REPO) == []
 
@@ -82,11 +108,11 @@ def test_admin_range_excludes_version(tree: Path) -> None:
     current = manifest_version(tree)
     major = int(current.split(".")[0])
     text = (tree / "plugin/plugin.yaml").read_text()
-    line = next(ln for ln in text.splitlines() if "hermes-access-admin" in ln and ">=" in ln)
+    line = next(ln for ln in text.splitlines() if '"hermes-access-admin==' in ln)
     (tree / "plugin/plugin.yaml").write_text(
-        text.replace(line, f'  - "hermes-access-admin>={major + 1}.0.0"', 1)
+        text.replace(line, f'  - "hermes-access-admin>={major + 1}.0.0" # x-release-please-version', 1)
     )
-    assert any(f"does not admit manifest version {current}" in p for p in problems(tree))
+    assert any(f"is not an exact =={current} pin" in p for p in problems(tree))
 
 
 def test_version_annotation_missing(tree: Path) -> None:
@@ -113,13 +139,8 @@ def test_component_in_tag(tree: Path) -> None:
 
 
 def test_plugin_extra_file_missing(tree: Path) -> None:
-    edit(
-        tree,
-        "release-please-config.json",
-        '"extra-files": [{"type": "generic", "path": "plugin/plugin.yaml"}]',
-        '"extra-files": []',
-    )
-    assert any("extra-files" in p for p in problems(tree))
+    drop_extra_file(tree, {"type": "generic", "path": "plugin/plugin.yaml"})
+    assert any("extra-files lacks {type: generic, path: plugin/plugin.yaml}" in p for p in problems(tree))
 
 
 def test_missing_dispatch(tree: Path) -> None:
@@ -203,6 +224,155 @@ def test_manifest_version_shape(tree: Path) -> None:
 
 def test_duplicate_admin_requirement(tree: Path) -> None:
     text = (tree / "plugin/plugin.yaml").read_text()
-    line = next(ln for ln in text.splitlines() if "hermes-access-admin" in ln and ">=" in ln)
+    line = next(ln for ln in text.splitlines() if '"hermes-access-admin==' in ln)
     (tree / "plugin/plugin.yaml").write_text(text.replace(line, f"{line}\n{line}", 1))
     assert any("expected exactly one" in p for p in problems(tree))
+
+
+# Lockstep: every package ships at the manifest version and pins its siblings exactly (the v0.1.3 gateway
+# outage: a loose `hermes-access-admin>=0.1.0,<0.2.0` / unpinned client let a stale lock keep client 0.1.1).
+
+
+def member_version_line(root: Path, rel: str) -> str:
+    return next(ln for ln in (root / rel).read_text().splitlines() if ln.lstrip().startswith("version ="))
+
+
+@pytest.mark.parametrize("rel", MEMBERS)
+def test_member_version_drift(tree: Path, rel: str) -> None:
+    current = manifest_version(tree)
+    line = member_version_line(tree, rel)
+    edit(tree, rel, line, line.replace(current, other_version(current)))
+    assert (
+        f"release-config: {rel}: version {other_version(current)} != manifest version {current}"
+        in problems(tree)
+    )
+
+
+@pytest.mark.parametrize("rel", MEMBERS)
+def test_member_dynamic_version_fails(tree: Path, rel: str) -> None:
+    edit(tree, rel, member_version_line(tree, rel), 'dynamic = ["version"]')
+    assert any(f"{rel}: version must be static" in p for p in problems(tree))
+
+
+@pytest.mark.parametrize("rel", MEMBERS)
+def test_member_version_annotation_missing(tree: Path, rel: str) -> None:
+    line = member_version_line(tree, rel)
+    edit(tree, rel, line, line.replace(" # x-release-please-version", ""))
+    assert f"release-config: {rel}: the version line lacks # x-release-please-version" in problems(tree)
+
+
+INTERNAL_PINS = (
+    ("packages/hermes-access-admin/pyproject.toml", "hermes-access-client"),
+    ("packages/hermes-access-cli/pyproject.toml", "hermes-access-admin"),
+    ("packages/hermes-access-cli/pyproject.toml", "hermes-access-client"),
+    ("plugin/pyproject.toml", "hermes-access-admin"),
+    ("plugin/pyproject.toml", "hermes-access-client"),
+    ("plugin/plugin.yaml", "hermes-access-admin"),
+    ("plugin/plugin.yaml", "hermes-access-client"),
+)
+
+
+@pytest.mark.parametrize(("rel", "dep"), INTERNAL_PINS)
+@pytest.mark.parametrize("spec", ["", ">=0.1.0,<0.2.0", ">={v}", "~={v}"])
+def test_internal_pin_not_exact(tree: Path, rel: str, dep: str, spec: str) -> None:
+    current = manifest_version(tree)
+    loose = spec.format(v=current)
+    edit(tree, rel, f'"{dep}=={current}"', f'"{dep}{loose}"')
+    assert f"release-config: {rel}: '{dep}{loose}' is not an exact =={current} pin" in problems(tree)
+
+
+@pytest.mark.parametrize(("rel", "dep"), INTERNAL_PINS)
+def test_internal_pin_other_version(tree: Path, rel: str, dep: str) -> None:
+    current = manifest_version(tree)
+    edit(tree, rel, f'"{dep}=={current}"', f'"{dep}=={other_version(current)}"')
+    assert any(
+        f"'{dep}=={other_version(current)}' is not an exact =={current} pin" in p for p in problems(tree)
+    )
+
+
+@pytest.mark.parametrize(("rel", "dep"), INTERNAL_PINS)
+def test_internal_pin_annotation_missing(tree: Path, rel: str, dep: str) -> None:
+    current = manifest_version(tree)
+    text = (tree / rel).read_text()
+    line = next(ln for ln in text.splitlines() if f'"{dep}=={current}"' in ln)
+    edit(tree, rel, line, line.replace(" # x-release-please-version", ""))
+    assert f"release-config: {rel}: the '{dep}=={current}' line lacks # x-release-please-version" in problems(
+        tree
+    )
+
+
+@pytest.mark.parametrize("rel", MEMBERS)
+def test_member_pyproject_not_an_extra_file(tree: Path, rel: str) -> None:
+    drop_extra_file(tree, {"type": "generic", "path": rel})
+    assert f"release-config: {CONFIG}: extra-files lacks {{type: generic, path: {rel}}}" in problems(tree)
+
+
+@pytest.mark.parametrize("rel", MEMBERS)
+def test_member_pyproject_extra_file_must_be_generic(tree: Path, rel: str) -> None:
+    """A plain .toml extra-file gets release-please's toml updater, which ignores the pin annotations."""
+
+    def plain(data: dict[str, object]) -> None:
+        extras = cast("dict[str, dict[str, list[object]]]", data["packages"])["."]["extra-files"]
+        extras[extras.index({"type": "generic", "path": rel})] = rel
+
+    edit_json(tree, CONFIG, plain)
+    found = problems(tree)
+    assert f"release-config: {CONFIG}: extra-files lacks {{type: generic, path: {rel}}}" in found
+    assert f"release-config: {CONFIG}: unexpected extra-files entry {rel}" in found
+
+
+@pytest.mark.parametrize(
+    "name", ["hermes-access-admin", "hermes-access-cli", "hermes-access-client", "hermes-access-plugin"]
+)
+def test_uv_lock_entry_missing(tree: Path, name: str) -> None:
+    drop_extra_file(tree, lockstep_uv_lock_entry(name))
+    assert f"release-config: {CONFIG}: extra-files lacks the uv.lock version entry for {name}" in problems(
+        tree
+    )
+
+
+def test_uv_lock_version_drift(tree: Path) -> None:
+    current = manifest_version(tree)
+    edit(
+        tree,
+        "uv.lock",
+        f'name = "hermes-access-client"\nversion = "{current}"',
+        'name = "hermes-access-client"\nversion = "0.1.1"',
+    )
+    assert (
+        f"release-config: uv.lock: hermes-access-client is locked at 0.1.1 != manifest version {current}"
+        in problems(tree)
+    )
+
+
+def test_every_workspace_member_is_checked(tree: Path) -> None:
+    found = {m.rel for m in workspace_members(tree)}
+    assert found == set(MEMBERS)
+
+
+def simulate_release_please_bump(root: Path, new: str) -> None:
+    """What the release PR does: generic extra-files rewrite annotated lines; toml ones set the jsonpath."""
+    for entry in extra_files(root):
+        path = root / entry["path"]
+        text = path.read_text()
+        if entry["type"] == "generic":
+            text = "\n".join(
+                re.sub(r"\d+\.\d+\.\d+", new, ln) if "x-release-please-version" in ln else ln
+                for ln in text.split("\n")
+            )
+        else:
+            name = re.search(r"@\.name=='([^']+)'", entry["jsonpath"])
+            assert name is not None
+            text = re.sub(rf'(name = "{name.group(1)}"\nversion = )"[^"]+"', rf'\g<1>"{new}"', text)
+        path.write_text(text)
+    edit(root, ".release-please-manifest.json", manifest_version(root), new)
+
+
+def test_one_release_bumps_every_version_and_pin_together(tree: Path) -> None:
+    new = other_version(manifest_version(tree))
+    simulate_release_please_bump(tree, new)
+    assert problems(tree) == []
+    for rel in MEMBERS:
+        assert member_version_line(tree, rel).split('"')[1] == new
+    for rel, dep in INTERNAL_PINS:
+        assert f'"{dep}=={new}"' in (tree / rel).read_text()

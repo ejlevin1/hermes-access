@@ -10,6 +10,7 @@ import yaml
 TAG_RE = re.compile(r"^v(?P<version>\d+\.\d+\.\d+(?:(?:a|b|rc)\d+)?)$")
 PUBLISHED = ("hermes_access_client", "hermes_access_admin", "hermes_access_cli")
 PLUGIN_REQUIREMENT = "hermes-access-admin"
+INTERNAL_PREFIX = "hermes-access-"
 _PRE_RANK = {"a": 0, "b": 1, "rc": 2, "": 3}
 _VERSION_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:(a|b|rc)(\d+))?$")
 _CLAUSE_RE = re.compile(r"^(>=|<=|==|!=|>|<)\s*(\S+)$")
@@ -79,13 +80,20 @@ def _dist_problems(version: str, dist: Path) -> list[str]:
 
 
 def _dependency_problems(version: str, deps: list[str]) -> list[str]:
+    """Every hermes-access requirement must be an exact `==<tag version>` pin (all packages ship lockstep)."""
+    problems: list[str] = []
+    names: set[str] = set()
     for dep in deps:
         match = _REQ_RE.match(dep.strip())
-        if match and match.group(1).lower().replace("_", "-") == PLUGIN_REQUIREMENT:
-            if specifier_admits(match.group(2), version):
-                return []
-            return [f"plugin: python_dependencies {dep!r} does not admit {version}"]
-    return [f"plugin: python_dependencies has no {PLUGIN_REQUIREMENT} requirement"]
+        name = match.group(1).lower().replace("_", "-") if match else ""
+        if match is None or not name.startswith(INTERNAL_PREFIX):
+            continue
+        names.add(name)
+        if match.group(2).replace(" ", "") != f"=={version}":
+            problems.append(f"plugin: python_dependencies {dep!r} is not an exact =={version} pin")
+    if PLUGIN_REQUIREMENT not in names:
+        problems.append(f"plugin: python_dependencies has no {PLUGIN_REQUIREMENT} requirement")
+    return problems
 
 
 def _plugin_problems(version: str, plugin_yaml: Path) -> list[str]:

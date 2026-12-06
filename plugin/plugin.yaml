@@ -32,5 +32,6 @@ provides_tools:
   - access_default_roles_set
   - access_default_roles_apply
 python_dependencies:
-  - "hermes-access-admin>=0.1.0,<0.2.0"
+  - "hermes-access-admin==0.1.3" # x-release-please-version
+  - "hermes-access-client==0.1.3" # x-release-please-version
   - "cryptography>=43"

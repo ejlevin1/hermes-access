@@ -9,7 +9,7 @@ from hac_tools.cli import app
 from hac_tools.release import PUBLISHED, ReleaseRequest, check_release, specifier_admits
 from typer.testing import CliRunner
 
-DEP = "hermes-access-admin>=0.1.0,<0.2.0"
+DEP = "hermes-access-admin==0.1.0"
 
 
 def make_dist(root: Path, version: str, *, skip: str = "", extra: tuple[str, ...] = ()) -> Path:
@@ -39,7 +39,7 @@ def test_consistent_release_has_no_problems(tmp_path: Path) -> None:
 
 def test_prerelease_tag_is_accepted(tmp_path: Path) -> None:
     make_dist(tmp_path, "0.1.0rc1")
-    assert run(tmp_path, "v0.1.0rc1", version="0.1.0rc1", dep="hermes-access-admin>=0.1.0rc1,<0.2.0") == []
+    assert run(tmp_path, "v0.1.0rc1", version="0.1.0rc1", dep="hermes-access-admin==0.1.0rc1") == []
 
 
 @pytest.mark.parametrize("tag", ["0.1.0", "v0.1", "v0.1.0.dev1", "v1.0.0-rc1", "vX.Y.Z"])
@@ -76,7 +76,28 @@ def test_plugin_version_mismatch_fails(tmp_path: Path) -> None:
 
 def test_plugin_bound_not_admitting_fails(tmp_path: Path) -> None:
     make_dist(tmp_path, "0.1.0")
-    assert "does not admit" in run(tmp_path, dep="hermes-access-admin>=0.2.0")[0]
+    assert "is not an exact ==0.1.0 pin" in run(tmp_path, dep="hermes-access-admin>=0.2.0")[0]
+
+
+def test_plugin_range_admitting_tag_still_fails(tmp_path: Path) -> None:
+    """A range lets a stale lock keep an older admin/client (the v0.1.3 gateway outage): exact pins only."""
+    make_dist(tmp_path, "0.1.0")
+    assert run(tmp_path, dep="hermes-access-admin>=0.1.0,<0.2.0") == [
+        "plugin: python_dependencies 'hermes-access-admin>=0.1.0,<0.2.0' is not an exact ==0.1.0 pin"
+    ]
+
+
+def test_plugin_unpinned_client_fails(tmp_path: Path) -> None:
+    make_dist(tmp_path, "0.1.0")
+    plugin_yaml = tmp_path / "plugin.yaml"
+    plugin_yaml.write_text(
+        "name: hermes-access\nversion: 0.1.0\npython_dependencies:\n"
+        "  - hermes-access-admin==0.1.0\n  - hermes-access-client\n"
+    )
+    request = ReleaseRequest(tag="v0.1.0", dist=tmp_path / "dist", plugin_yaml=plugin_yaml)
+    assert check_release(request) == [
+        "plugin: python_dependencies 'hermes-access-client' is not an exact ==0.1.0 pin"
+    ]
 
 
 def test_plugin_without_admin_requirement_fails(tmp_path: Path) -> None:
@@ -126,7 +147,8 @@ def test_exact_pin_equal_to_tag_is_accepted(tmp_path: Path) -> None:
 
 def test_exact_pin_other_than_tag_fails(tmp_path: Path) -> None:
     make_dist(tmp_path, "0.1.2")
-    assert "does not admit" in run(tmp_path, "v0.1.2", version="0.1.2", dep="hermes-access-admin==0.1.1")[0]
+    problems = run(tmp_path, "v0.1.2", version="0.1.2", dep="hermes-access-admin==0.1.1")
+    assert "is not an exact ==0.1.2 pin" in problems[0]
 
 
 def version_request(tmp_path: Path, text: str | None) -> list[str]:
@@ -155,11 +177,11 @@ def test_absent_version_file_is_not_required(tmp_path: Path) -> None:
 
 
 def test_release_please_rewrite_moves_plugin_version_line(tmp_path: Path) -> None:
-    """The generic updater rewrites the semver on the annotated line only; the admin range stays."""
+    """The generic updater rewrites the semver on the annotated lines only (version and internal pins)."""
     repo_plugin = Path(__file__).resolve().parents[2] / "plugin" / "plugin.yaml"
     lines = repo_plugin.read_text(encoding="utf-8").splitlines()
     annotated = [line for line in lines if "x-release-please-version" in line]
-    assert len(annotated) == 1
+    assert [a.split()[0] for a in annotated] == ["version:", "-", "-"]  # version + admin/client pins
     rewritten = [
         re.sub(r"\d+\.\d+\.\d+", "0.1.9", line) if "x-release-please-version" in line else line
         for line in lines
