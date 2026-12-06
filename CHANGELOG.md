@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.5](https://github.com/ejlevin1/hermes-access/compare/v0.1.4...v0.1.5) (2026-12-06)
+
+
+### Bug Fixes
+
+* **plugin:** wire the /access/v1 API in the production composition root ([#7](https://github.com/ejlevin1/hermes-access/issues/7)) ([4e5299e](https://github.com/ejlevin1/hermes-access/commit/4e5299e0f3feabe1ed238551b4ecbc1a511ac615))
+
 ## [0.1.4](https://github.com/ejlevin1/hermes-access/compare/v0.1.3...v0.1.4) (2026-12-06)
 
 

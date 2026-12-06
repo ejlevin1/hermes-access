@@ -1,13 +1,13 @@
     [project]
     name = "hermes-access-cli"
-    version = "0.1.4" # x-release-please-version
+    version = "0.1.5" # x-release-please-version
     description = "The hermes-access command: manage and validate Hermes access control."
     readme = "README.md"
     license = "MIT"
     requires-python = ">=3.11"
     dependencies = [
-      "hermes-access-admin==0.1.4", # x-release-please-version
-      "hermes-access-client==0.1.4", # x-release-please-version
+      "hermes-access-admin==0.1.5", # x-release-please-version
+      "hermes-access-client==0.1.5", # x-release-please-version
       "typer>=0.12",
     ]
     classifiers = [

@@ -1,12 +1,12 @@
 [project]
 name = "hermes-access-plugin"
-version = "0.1.4" # x-release-please-version
+version = "0.1.5" # x-release-please-version
 description = "Headless Hermes plugin for hermes-access: opt-in agent tools over the admin services."
 license = "MIT"
 requires-python = ">=3.11"
 dependencies = [
-  "hermes-access-admin==0.1.4", # x-release-please-version
-  "hermes-access-client==0.1.4", # x-release-please-version
+  "hermes-access-admin==0.1.5", # x-release-please-version
+  "hermes-access-client==0.1.5", # x-release-please-version
   "cryptography>=43",
 ]
 classifiers = [
