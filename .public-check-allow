@@ -1,3 +1,6 @@
 # Narrow regexes for known false positives of the public check (matched against the offending line).
 # hacc1 contract lane: fake home in test_models.py history (the fixtures now use /h/u)
 Path\("/home/u(/s\.json|/\.hermes)?"\)
+# hpdeploy (5 Dec 2026): placeholder-only 1Password refs and Cloudflare Access team domain; a line with any real ref, an email or a home path still flags
+^(?!.*@)(?!.*/(Users|home)/)(?!.*op://(?!<vault>/<item-id>/|v/i/|[^A-Za-z0-9])).*op://
+^(?!.*@)(?!.*/(Users|home)/)(?!.*[A-Za-z0-9-]+\.cloudflareaccess\.com(?<!//t\.cloudflareaccess\.com)(?<!<team>\.cloudflareaccess\.com)).*\.cloudflareaccess\.com

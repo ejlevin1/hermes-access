@@ -3,11 +3,22 @@
 import os
 import pwd
 import sys
+from collections.abc import Callable
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, cast
 
 import typer
 
+from hac_tools.portal import (
+    REPO_ROOT,
+    Outcome,
+    PortalRequest,
+    SubprocessPortalRunner,
+    run_portal_check,
+    run_portal_down,
+    run_portal_status,
+    run_portal_up,
+)
 from hac_tools.public_check.check import run_public_check
 from hac_tools.public_check.fetcher import UrllibFetcher
 from hac_tools.public_check.install_gitleaks import (
@@ -139,3 +150,69 @@ def release_check(
     if problems:
         raise typer.Exit(1)
     typer.echo(f"release-check: {tag} ok")
+
+
+portal_app = typer.Typer(
+    no_args_is_help=True, add_completion=False, help="Portal deploy (docker compose + 1Password)."
+)
+app.add_typer(portal_app, name="portal")
+
+# typer.Option's overloads are partially unknown to basedpyright; a typed alias keeps strict mode clean.
+_option = cast("Callable[..., object]", typer.Option)
+
+_ENV_FILE = Annotated[Path, _option("--env-file", help="Env file with op:// references (repo-relative).")]
+_TOKEN_FILE = Annotated[
+    Path | None,
+    _option(
+        "--op-token-file",
+        envvar="HAC_OP_TOKEN_FILE",
+        help="File holding `export OP_SERVICE_ACCOUNT_TOKEN=...` (default: caller's environment).",
+    ),
+]
+
+
+def _portal_request(env_file: Path, token_file: Path | None) -> PortalRequest:
+    return PortalRequest(
+        root=REPO_ROOT, base_env=dict(os.environ), env_file=env_file, op_token_file=token_file
+    )
+
+
+def _finish(outcome: Outcome) -> None:
+    for line in outcome.out:
+        typer.echo(line)
+    for line in outcome.err:
+        typer.echo(line, err=True)
+    raise typer.Exit(outcome.rc)
+
+
+@portal_app.command("check")
+def portal_check(
+    env_file: _ENV_FILE = Path("portal/deploy/.env"),
+    resolve: Annotated[bool, _option("--resolve", help="Read each op:// value; print lengths only.")] = False,
+    op_token_file: _TOKEN_FILE = None,
+) -> None:
+    """Check the portal env file (missing/unknown keys, secrets that are not op:// refs)."""
+    _finish(
+        run_portal_check(_portal_request(env_file, op_token_file), SubprocessPortalRunner(), resolve=resolve)
+    )
+
+
+@portal_app.command("up")
+def portal_up(
+    env_file: _ENV_FILE = Path("portal/deploy/.env"),
+    op_token_file: _TOKEN_FILE = None,
+) -> None:
+    """Start the portal, resolving op:// references at start."""
+    _finish(run_portal_up(_portal_request(env_file, op_token_file), SubprocessPortalRunner()))
+
+
+@portal_app.command("down")
+def portal_down() -> None:
+    """Stop the portal."""
+    _finish(run_portal_down(_portal_request(Path("portal/deploy/.env"), None), SubprocessPortalRunner()))
+
+
+@portal_app.command("status")
+def portal_status() -> None:
+    """Show the portal containers."""
+    _finish(run_portal_status(_portal_request(Path("portal/deploy/.env"), None), SubprocessPortalRunner()))
