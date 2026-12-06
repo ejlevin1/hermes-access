@@ -174,6 +174,68 @@ def test_publish_job_extra_permission(tree: Path) -> None:
     assert any("publish-cli permissions must be exactly id-token: write" in p for p in problems(tree))
 
 
+def test_publish_image_job_is_present_and_exact() -> None:
+    text = (REPO / WORKFLOWS / "release.yml").read_text()
+    job = text.partition("  publish-image:")[2]
+    assert "runs-on: ubuntu-24.04-arm" in job
+    assert "ghcr.io/ejlevin1/hermes-access-portal:" in job
+    assert "platforms: linux/arm64" in job
+    assert "persist-credentials: false" in job
+
+
+def test_publish_image_missing(tree: Path) -> None:
+    edit(tree, f"{WORKFLOWS}/release.yml", "  publish-image:", "  publish-other:")
+    assert any("missing job publish-image" in p for p in problems(tree))
+
+
+def test_publish_image_extra_permission(tree: Path) -> None:
+    edit(
+        tree,
+        f"{WORKFLOWS}/release.yml",
+        "      packages: write\n",
+        "      packages: write\n      id-token: write\n",
+    )
+    assert any(
+        "publish-image permissions must be exactly contents: read + packages: write" in p
+        for p in problems(tree)
+    )
+
+
+def test_publish_image_missing_permission(tree: Path) -> None:
+    edit(tree, f"{WORKFLOWS}/release.yml", "      packages: write\n", "")
+    assert any("publish-image permissions must be exactly" in p for p in problems(tree))
+
+
+def test_publish_image_wrong_image_name(tree: Path) -> None:
+    edit(tree, f"{WORKFLOWS}/release.yml", "ghcr.io/ejlevin1/hermes-access-portal:", "ghcr.io/someone/else:")
+    assert any(
+        "publish-image must push tags under ghcr.io/ejlevin1/hermes-access-portal:" in p
+        for p in problems(tree)
+    )
+
+
+def test_packages_write_only_on_publish_image(tree: Path) -> None:
+    edit(
+        tree,
+        f"{WORKFLOWS}/release.yml",
+        "    environment: pypi-cli\n    permissions:\n      id-token: write",
+        "    environment: pypi-cli\n    permissions:\n      id-token: write\n      packages: write",
+    )
+    found = problems(tree)
+    assert any("publish-cli must not have `packages: write`" in p for p in found)
+    assert any("publish-cli permissions must be exactly id-token: write" in p for p in found)
+
+
+def test_packages_write_in_another_workflow(tree: Path) -> None:
+    edit(
+        tree,
+        f"{WORKFLOWS}/release-please.yml",
+        "      actions: write",
+        "      actions: write\n      packages: write",
+    )
+    assert any("release-please.yml: publish must not have `packages: write`" in p for p in problems(tree))
+
+
 def test_unpinned_uses(tree: Path) -> None:
     edit(tree, f"{WORKFLOWS}/ci.yml", SETUP_UV, "astral-sh/setup-uv@v10")
     assert any("astral-sh/setup-uv@v10` is not pinned" in p for p in problems(tree))

@@ -1,7 +1,23 @@
 # Portal deploy
 
-Docker compose project `hermes-access-portal`. Today it runs a static placeholder page; the portal build swaps in
-the real image. Every secret is injected from 1Password when the container starts; nothing secret lives in the repo.
+Docker compose project `hermes-access-portal`, running the portal image `ghcr.io/ejlevin1/hermes-access-portal`
+(FastAPI BFF + React UI, built from `portal/Dockerfile` and published by the `publish-image` job of `release.yml`).
+Every secret is injected from 1Password when the container starts; nothing secret lives in the repo.
+
+## Image, digest pin and cache
+
+`./hacdev portal up` derives the image from the checkout: `ghcr.io/ejlevin1/hermes-access-portal:v<version in
+.release-please-manifest.json>`, resolves that tag to `<repo>@sha256:<digest>` (`docker buildx imagetools inspect`),
+prints the digest and hands it to compose as `PORTAL_IMAGE`. The running container is therefore pinned by digest, not
+by a mutable tag. `--image REF` overrides the reference. If the tag cannot be resolved (not published yet, or the
+package is private) it stops with exit 1: make the ghcr package public, or `docker login ghcr.io`.
+
+The image runs as uid 10001 on a read-only root filesystem; it writes only `/tmp` (tmpfs) and `/data`, the named
+volume `portal-cache` (the cached Entra links; losing it only costs a re-sync). `./hacdev portal status` lists the
+container with its image.
+
+**Rollback:** `git checkout v<previous>` in the deploy checkout, then `./hacdev portal up` (it re-derives and
+re-pins that release's image; the cache volume is kept).
 
 The container is published on `127.0.0.1` only (`PORTAL_PORT`, default 8790). A shared nginx proxies the public
 hostname to it, with Cloudflare Access in front. The portal reaches the Hermes gateway at

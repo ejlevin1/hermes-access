@@ -1,10 +1,12 @@
 """Portal deploy delegates: env-file check and docker compose wrappers (no Typer here)."""
 
+import json
+import re
 import subprocess
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import Protocol, cast
 
 from hac_tools.public_check.model import CommandNotFoundError, CommandResult
 
@@ -23,8 +25,13 @@ REQUIRED_KEYS = (
     "ENTRA_CLIENT_ID",
     "ENTRA_CLIENT_SECRET",
 )
-OPTIONAL_KEYS = ("PORTAL_PORT",)
+OPTIONAL_KEYS = ("PORTAL_PORT", "PORTAL_SYNC_INTERVAL_SECONDS")
 OP_PREFIX = "op://"
+IMAGE_REPO = "ghcr.io/ejlevin1/hermes-access-portal"
+IMAGE_VAR = "PORTAL_IMAGE"
+MANIFEST_FILE = Path(".release-please-manifest.json")
+# The top-level `Digest:` line of the default imagetools output (`--format` differs between buildx versions).
+_DIGEST_LINE_RE = re.compile(r"^Digest:\s+(sha256:[0-9a-f]{64})\s*$", re.MULTILINE)
 
 
 class PortalError(Exception):
@@ -72,6 +79,7 @@ class PortalRequest:
     base_env: Mapping[str, str]
     env_file: Path  # located by hac_tools.portal_env (absolute, mode 0600)
     op_token_file: Path | None = None
+    image: str | None = None  # `--image REF`; default is the release tag of .release-please-manifest.json
 
 
 @dataclass(frozen=True)
@@ -141,11 +149,66 @@ def _read(path: Path, what: str) -> str:
         raise PortalError(msg) from exc
 
 
-def _child_env(request: PortalRequest) -> Mapping[str, str] | None:
-    if request.op_token_file is None:
+def _child_env(request: PortalRequest, extra: Mapping[str, str] | None = None) -> Mapping[str, str] | None:
+    """The child environment: token and `extra` on top of the caller's; None (inherit) when neither."""
+    if request.op_token_file is None and not extra:
         return None
-    token = parse_token_file(_read(_resolve(request.root, request.op_token_file), "token file"))
-    return {**request.base_env, TOKEN_VAR: token}
+    token = (
+        {}
+        if request.op_token_file is None
+        else {TOKEN_VAR: parse_token_file(_read(_resolve(request.root, request.op_token_file), "token file"))}
+    )
+    return {**request.base_env, **token, **(extra or {})}
+
+
+def image_ref(request: PortalRequest) -> str:
+    """The image to run: `--image`, else the portal image tagged with the manifest (release) version."""
+    if request.image:
+        return request.image
+    path = request.root / MANIFEST_FILE
+    try:
+        data: object = json.loads(_read(path, "release manifest"))
+    except ValueError:
+        msg = f"{path} is not valid JSON"
+        raise PortalError(msg) from None
+    version = cast("dict[str, object]", data).get(".") if isinstance(data, dict) else None
+    if not isinstance(version, str) or not version:
+        msg = f"{path} has no `.` version"
+        raise PortalError(msg)
+    return f"{IMAGE_REPO}:v{version}"
+
+
+def _repository(ref: str) -> str:
+    """`ref` without its tag or digest."""
+    name = ref.split("@", 1)[0]
+    head, _, last = name.rpartition("/")
+    return f"{head}/{last.split(':', 1)[0]}" if head else name.split(":", 1)[0]
+
+
+class ImageUnresolvedError(PortalError):
+    """The release image has no digest to pin (not published, or the package is private)."""
+
+
+def _unresolved(ref: str, detail: str) -> PortalError:
+    msg = (
+        f"cannot resolve {ref} to a digest ({detail}). The image is not published yet, or the ghcr package "
+        "is private: make the ghcr package public (or `docker login ghcr.io`), or pass --image REF."
+    )
+    return ImageUnresolvedError(msg)
+
+
+def resolve_image(request: PortalRequest, runner: Runner) -> str:
+    """Resolve the image to `<repo>@sha256:<digest>` with `docker buildx imagetools inspect`."""
+    ref = image_ref(request)
+    argv = ["docker", "buildx", "imagetools", "inspect", ref]
+    try:
+        done = runner.run(argv, cwd=request.root, env=_child_env(request), capture=True)
+    except CommandNotFoundError as exc:
+        raise PortalError(str(exc)) from exc
+    found = _DIGEST_LINE_RE.search(done.stdout)
+    if done.rc != 0 or found is None:
+        raise _unresolved(ref, f"exit {done.rc}")
+    return f"{_repository(ref)}@{found.group(1)}"
 
 
 def _compose(request: PortalRequest, *args: str) -> list[str]:
@@ -165,33 +228,41 @@ def _compose(request: PortalRequest, *args: str) -> list[str]:
 
 
 def _usage(exc: PortalError) -> Outcome:
-    return Outcome(2, err=(f"portal: {exc}",))
+    """Exit 1 when the image cannot be resolved (a state of the registry), else 2 (bad input)."""
+    return Outcome(1 if isinstance(exc, ImageUnresolvedError) else 2, err=(f"portal: {exc}",))
+
+
+def _check_resolved(request: PortalRequest, runner: Runner, values: Mapping[str, str]) -> Outcome:
+    """Read each op:// value (lengths only) and resolve the image; rc 1 lists what failed."""
+    child_env = _child_env(request)
+    out: list[str] = []
+    problems: list[str] = []
+    for key, value in values.items():
+        if not value.startswith(OP_PREFIX):
+            continue
+        done = runner.run(["op", "read", value], cwd=request.root, env=child_env, capture=True)
+        if done.rc != 0:
+            problems.append(f"{key}: op read failed (exit {done.rc})")
+        else:
+            out.append(f"{key}: ok ({len(done.stdout.rstrip(chr(10)))} chars)")
+    try:
+        out.append(f"image: {resolve_image(request, runner)}")
+    except ImageUnresolvedError as exc:
+        problems.append(str(exc))
+    return Outcome(1 if problems else 0, tuple(out), tuple(problems))
 
 
 def run_portal_check(request: PortalRequest, runner: Runner, *, resolve: bool) -> Outcome:
-    """Check the env file; with `resolve`, read each op:// value via `op read` and print its length only."""
+    """Check the env file; with `resolve`, read each op:// value via `op read`, and the image."""
     try:
         values = parse_env_file(_read(_resolve(request.root, request.env_file), "env file"))
-        child_env = _child_env(request) if resolve else None
-    except PortalError as exc:
-        return _usage(exc)
-    problems = env_problems(values)
-    out: list[str] = []
-    if resolve:
-        for key, value in values.items():
-            if not value.startswith(OP_PREFIX):
-                continue
-            try:
-                done = runner.run(["op", "read", value], cwd=request.root, env=child_env, capture=True)
-            except CommandNotFoundError as exc:
-                return _usage(PortalError(str(exc)))
-            if done.rc != 0:
-                problems.append(f"{key}: op read failed (exit {done.rc})")
-            else:
-                out.append(f"{key}: ok ({len(done.stdout.rstrip(chr(10)))} chars)")
+        resolved = _check_resolved(request, runner, values) if resolve else Outcome(0)
+    except (PortalError, CommandNotFoundError) as exc:
+        return _usage(exc if isinstance(exc, PortalError) else PortalError(str(exc)))
+    problems = [*env_problems(values), *resolved.err]
     if problems:
-        return Outcome(1, tuple(out), tuple(f"portal check: {p}" for p in problems))
-    return Outcome(0, (*out, "portal check: ok"))
+        return Outcome(1, resolved.out, tuple(f"portal check: {p}" for p in problems))
+    return Outcome(0, (*resolved.out, "portal check: ok"))
 
 
 def _run_command(
@@ -205,9 +276,10 @@ def _run_command(
 
 
 def run_portal_up(request: PortalRequest, runner: Runner) -> Outcome:
-    """Start the portal with secrets resolved by `op run` (token only in the child env)."""
+    """Pin the release image by digest, then start the portal with secrets resolved by `op run`."""
     try:
-        env = _child_env(request)
+        pinned = resolve_image(request, runner)
+        env = _child_env(request, {IMAGE_VAR: pinned})
         env_file = _resolve(request.root, request.env_file)
     except PortalError as exc:
         return _usage(exc)
@@ -219,14 +291,23 @@ def run_portal_up(request: PortalRequest, runner: Runner) -> Outcome:
         "--",
         *_compose(request, "up", "-d", "--force-recreate", "--wait"),
     ]
-    return _run_command(request, runner, argv, env)
+    outcome = _run_command(request, runner, argv, env)
+    return Outcome(outcome.rc, (f"portal image: {pinned}", *outcome.out), outcome.err)
 
 
 def run_portal_down(request: PortalRequest, runner: Runner) -> Outcome:
-    """Stop and remove the portal project."""
-    return _run_command(request, runner, _compose(request, "down"), None)
+    """Stop and remove the portal project (compose only needs PORTAL_IMAGE set, not resolved)."""
+    try:
+        env = _child_env(request, {IMAGE_VAR: image_ref(request)})
+    except PortalError as exc:
+        return _usage(exc)
+    return _run_command(request, runner, _compose(request, "down"), env)
 
 
 def run_portal_status(request: PortalRequest, runner: Runner) -> Outcome:
-    """Show the portal project's containers."""
-    return _run_command(request, runner, _compose(request, "ps"), None)
+    """Show the portal containers; `compose ps` lists the image each one runs (the IMAGE column)."""
+    try:
+        env = _child_env(request, {IMAGE_VAR: image_ref(request)})
+    except PortalError as exc:
+        return _usage(exc)
+    return _run_command(request, runner, _compose(request, "ps"), env)
