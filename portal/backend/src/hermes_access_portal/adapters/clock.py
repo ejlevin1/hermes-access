@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+import asyncio
+from datetime import UTC, datetime
 
 
 class SystemClock:
@@ -10,8 +11,8 @@ class SystemClock:
 
     def now(self) -> datetime:
         """The current UTC time."""
-        raise NotImplementedError
+        return datetime.now(UTC)
 
     async def sleep(self, seconds: float) -> None:
         """Wait ``seconds``."""
-        raise NotImplementedError
+        await asyncio.sleep(seconds)

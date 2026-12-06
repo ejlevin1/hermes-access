@@ -7,9 +7,9 @@ from typing import Final
 
 from fastapi import APIRouter, Request, Response
 
-from hermes_access_portal.api.http import error_response, jwt_of, proxy_request, reply_response
+from hermes_access_portal.api.http import error_response, json_response, jwt_of, proxy_request, reply_response
 from hermes_access_portal.domain.records import HttpMethod
-from hermes_access_portal.domain.wire import PortalSyncRequest, PortalSyncStatus
+from hermes_access_portal.domain.wire import PortalSyncRequest
 from hermes_access_portal.services.proxy import ProxyService
 from hermes_access_portal.services.sync import SyncService
 
@@ -40,10 +40,16 @@ def plugin_path_of(request: Request) -> str:
     return "admin/" + path.removeprefix(ADMIN_PREFIX + "/")
 
 
-def _passthrough(proxy: ProxyService, method: HttpMethod) -> Endpoint:
+def _passthrough(proxy: ProxyService, sync: SyncService, method: HttpMethod) -> Endpoint:
     async def endpoint(request: Request) -> Response:
-        forwarded = await proxy_request(request, method=method, plugin_path=plugin_path_of(request))
-        return reply_response(await proxy.forward(forwarded))
+        path = plugin_path_of(request)
+        if {".", ".."} & set(path.split("/")):
+            return error_response(404, "not_found", "no such route")
+        reply = await proxy.forward(await proxy_request(request, method=method, plugin_path=path))
+        jwt = jwt_of(request)
+        if jwt is not None and 200 <= reply.status < 300:  # noqa: PLR2004
+            await sync.remember_admin(jwt)
+        return reply_response(reply)
 
     return endpoint
 
@@ -59,14 +65,14 @@ def _add_sync_routes(router: APIRouter, sync: SyncService) -> None:
         return reply_response(await sync.sync_users(body, jwt_of(request)))
 
     @router.get(f"{ADMIN_PREFIX}/sync/status")
-    async def get_sync_status() -> PortalSyncStatus:  # pyright: ignore[reportUnusedFunction]
-        return sync.status()
+    async def get_sync_status() -> Response:  # pyright: ignore[reportUnusedFunction]
+        return json_response(sync.status())
 
 
 def add_admin_routes(router: APIRouter, proxy: ProxyService, sync: SyncService) -> None:
     """Add the admin UI routes (admin AUD) to ``router``; the plugin authorises every call."""
     for path in PASSTHROUGH_GETS:
-        router.add_api_route(f"{ADMIN_PREFIX}/{path}", _passthrough(proxy, "GET"), methods=["GET"])
+        router.add_api_route(f"{ADMIN_PREFIX}/{path}", _passthrough(proxy, sync, "GET"), methods=["GET"])
     for path in PASSTHROUGH_POSTS:
-        router.add_api_route(f"{ADMIN_PREFIX}/{path}", _passthrough(proxy, "POST"), methods=["POST"])
+        router.add_api_route(f"{ADMIN_PREFIX}/{path}", _passthrough(proxy, sync, "POST"), methods=["POST"])
     _add_sync_routes(router, sync)
