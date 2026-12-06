@@ -28,6 +28,7 @@ from hermes_access_admin.domain.errors import (
 )
 from hermes_access_admin.domain.reports import CheckRequest
 from hermes_access_admin.ports import SnapshotSink
+from hermes_access_admin.services import admin_service
 from hermes_access_admin.services.admin_service import AdminService
 from hermes_access_client.adapters.cedar_engine import CedarEngine
 from hermes_access_client.domain.manifest import Manifest
@@ -366,6 +367,18 @@ def test_v2_reads_default_on_a_fresh_store(env: Env) -> None:
     assert env.service.generation() == 0
 
 
-def test_visible_links_is_a_stub_until_lane_grants(env: Env) -> None:
-    with pytest.raises(NotImplementedError):
-        env.service.visible_links("alice@example.com")
+def test_visible_links_delegates_to_grants_links(env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    """INTENDED-CHANGE (lane grants): stub pin replaced by the real delegation.
+
+    AdminService.visible_links hands the loaded store state and the email to
+    services/grants/links.visible_links and returns its result unchanged.
+    """
+    calls: list[str] = []
+
+    def fake(state: object, email: str) -> tuple[()]:
+        calls.append(email)
+        return ()
+
+    monkeypatch.setattr(admin_service, "visible_links", fake)
+    assert env.service.visible_links("alice@example.com") == ()
+    assert calls == ["alice@example.com"]
