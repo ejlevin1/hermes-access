@@ -128,8 +128,9 @@ def test_plugin_yaml_lists_exactly_the_registered_tools(world: World) -> None:
     assert manifest["kind"] == "standalone"
     assert manifest["hooks"] == manifest["provides_hooks"] == []
     assert sorted(manifest["provides_tools"]) == sorted(ctx.tools) == sorted(s.name for s in TOOLS)
-    (dep,) = manifest["python_dependencies"]
-    assert dep.startswith("hermes-access-admin") and "<" in dep
+    admin_deps = [d for d in manifest["python_dependencies"] if d.startswith("hermes-access-admin")]
+    assert len(admin_deps) == 1 and "<" in admin_deps[0]
+    assert any(d.startswith("cryptography>=") for d in manifest["python_dependencies"])
 
 
 def test_session_id_is_empty_outside_hermes() -> None:
