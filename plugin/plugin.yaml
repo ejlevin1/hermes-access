@@ -1,5 +1,5 @@
 name: hermes-access
-version: 0.1.1
+version: 0.1.1 # x-release-please-version
 manifest_version: 2
 kind: standalone
 description: >-
@@ -23,4 +23,4 @@ provides_tools:
   - access_policy_remove
   - access_app_register
 python_dependencies:
-  - "hermes-access-admin>=0.1.0,<0.2.0"
+  - "hermes-access-admin==0.1.1" # x-release-please-version

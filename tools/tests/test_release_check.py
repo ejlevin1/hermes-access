@@ -1,5 +1,6 @@
 """release-check against fake dist directories."""
 
+import re
 from pathlib import Path
 
 import pytest
@@ -115,3 +116,55 @@ def test_cli_exit_codes(tmp_path: Path) -> None:
 def test_dotfiles_in_dist_are_ignored(tmp_path: Path) -> None:
     make_dist(tmp_path, "0.1.0", extra=(".gitignore",))
     assert run(tmp_path) == []
+
+
+def test_exact_pin_equal_to_tag_is_accepted(tmp_path: Path) -> None:
+    make_dist(tmp_path, "0.1.1")
+    assert run(tmp_path, "v0.1.1", version="0.1.1", dep="hermes-access-admin==0.1.1") == []
+
+
+def test_exact_pin_other_than_tag_fails(tmp_path: Path) -> None:
+    make_dist(tmp_path, "0.1.2")
+    assert "does not admit" in run(tmp_path, "v0.1.2", version="0.1.2", dep="hermes-access-admin==0.1.1")[0]
+
+
+def version_request(tmp_path: Path, text: str | None) -> list[str]:
+    version_file = tmp_path / "version.txt"
+    if text is not None:
+        version_file.write_text(text)
+    request = ReleaseRequest(
+        tag="v0.1.0", dist=tmp_path / "dist", plugin_yaml=make_plugin(tmp_path), version_file=version_file
+    )
+    return check_release(request)
+
+
+def test_version_file_equal_to_tag_is_accepted(tmp_path: Path) -> None:
+    make_dist(tmp_path, "0.1.0")
+    assert version_request(tmp_path, "0.1.0\n") == []
+
+
+def test_version_file_other_than_tag_fails(tmp_path: Path) -> None:
+    make_dist(tmp_path, "0.1.0")
+    assert "version file" in version_request(tmp_path, "0.0.9\n")[0]
+
+
+def test_absent_version_file_is_not_required(tmp_path: Path) -> None:
+    make_dist(tmp_path, "0.1.0")
+    assert version_request(tmp_path, None) == []
+
+
+def test_release_please_rewrite_moves_both_plugin_lines(tmp_path: Path) -> None:
+    """The generic updater rewrites each semver on lines carrying the annotation, nothing else."""
+    repo_plugin = Path(__file__).resolve().parents[2] / "plugin" / "plugin.yaml"
+    lines = repo_plugin.read_text(encoding="utf-8").splitlines()
+    annotated = [line for line in lines if "x-release-please-version" in line]
+    assert len(annotated) == len(("version", "admin pin"))
+    rewritten = [
+        re.sub(r"\d+\.\d+\.\d+", "9.8.7", line) if "x-release-please-version" in line else line
+        for line in lines
+    ]
+    (tmp_path / "plugin.yaml").write_text("\n".join(rewritten) + "\n")
+    make_dist(tmp_path, "9.8.7")
+    request = ReleaseRequest(tag="v9.8.7", dist=tmp_path / "dist", plugin_yaml=tmp_path / "plugin.yaml")
+    assert check_release(request) == []
+    assert [a for a, b in zip(lines, rewritten, strict=True) if a != b] == annotated
