@@ -48,7 +48,7 @@ def fail(message: str, code: int) -> typer.Exit:
 
 def ownership_message(exc: OwnershipError) -> str:
     """The owner and the break-glass hint for a refused foreign-owned change."""
-    return f"{exc} (owner: {exc.owner}); to override as an operator, add --override-owner REASON"
+    return f"{exc}; to override as an operator, add --override-owner REASON"
 
 
 def guarded(func: Callable[P, None]) -> Callable[P, None]:
