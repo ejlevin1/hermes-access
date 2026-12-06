@@ -366,13 +366,6 @@ def test_v2_reads_default_on_a_fresh_store(env: Env) -> None:
     assert env.service.generation() == 0
 
 
-@pytest.mark.parametrize("call", ["provision", "user_view", "list_users", "visible_links"])
-def test_v2_use_cases_are_stubs_until_lane_admin(env: Env, call: str) -> None:
-    calls: dict[str, Callable[[], object]] = {
-        "provision": lambda: env.service.provision("alice@example.com", name=None, actor=ACTOR),
-        "user_view": lambda: env.service.user_view("alice@example.com"),
-        "list_users": env.service.list_users,
-        "visible_links": lambda: env.service.visible_links("alice@example.com"),
-    }
+def test_visible_links_is_a_stub_until_lane_grants(env: Env) -> None:
     with pytest.raises(NotImplementedError):
-        calls[call]()
+        env.service.visible_links("alice@example.com")

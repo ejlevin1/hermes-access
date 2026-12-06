@@ -17,7 +17,7 @@ from pydantic import TypeAdapter
 
 from hermes_access_admin.adapters.sqlite_rows import WriteContext, read_generation, read_state, write_diff
 from hermes_access_admin.adapters.sqlite_schema import CURRENT_VERSION, ensure_current, stored_version
-from hermes_access_admin.domain.changes import Actor, ChangeSet
+from hermes_access_admin.domain.changes import Actor, ActorKind, ChangeSet
 from hermes_access_admin.domain.errors import StoreError
 from hermes_access_admin.domain.reports import AuditEntry, StoreHealth, StoreState
 from hermes_access_admin.services.state_ops import apply_change
@@ -34,7 +34,8 @@ _OUTCOMES: dict[str, _Outcome] = {
     "dry-run": "dry-run",
     "denied": "denied",
 }
-_AuditRow = tuple[str, str, str, str | None, str, str, str, int, str, str]
+_KINDS: dict[str, ActorKind] = {"cli": "cli", "agent": "agent", "web": "web"}
+_AuditRow = tuple[str, str, str, str | None, str, str, str, int, str, str, str | None]
 
 
 def _utc_now() -> datetime:
@@ -135,10 +136,15 @@ class SqliteAccessRepository:
             )
             _insert_audit(conn, _row(stamped, ("{}", "{}")))
 
+    def touch_user(self, email: str, at: datetime) -> None:
+        """See ``AccessRepository.touch_user``."""
+        with self._write() as conn:
+            conn.execute("UPDATE users SET last_seen = ? WHERE id = ?", (at.isoformat(), email.lower()))
+
     def audit(self, since: datetime | None, who: str | None) -> tuple[AuditEntry, ...]:
         """See ``AccessRepository.audit``."""
         sql = (
-            "SELECT at, actor_kind, actor_name, session_id, what, reason, generation, outcome FROM audit"
+            "SELECT at, actor_kind, actor_name, session_id, what, reason, generation, outcome, via FROM audit"
             " WHERE (? IS NULL OR at >= ?) AND (? IS NULL OR actor_name = ?) ORDER BY id DESC"
         )
         floor = since.replace(tzinfo=UTC) if since is not None and since.tzinfo is None else since
@@ -177,22 +183,23 @@ def _row(entry: AuditEntry, delta: tuple[str, str]) -> _AuditRow:
         generation,
         entry.reason,
         entry.outcome,
+        actor.via,
     )
 
 
 def _insert_audit(conn: sqlite3.Connection, row: _AuditRow) -> None:
     conn.execute(
         "INSERT INTO audit (at, actor_kind, actor_name, session_id, what, before, after, generation, reason,"
-        " outcome) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        " outcome, via) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         row,
     )
 
 
-def _entry(row: tuple[str, str, str, str | None, str, str, int, str]) -> AuditEntry:
-    at, kind, name, session, what, reason, generation, outcome = row
+def _entry(row: tuple[str, str, str, str | None, str, str, int, str, str | None]) -> AuditEntry:
+    at, kind, name, session, what, reason, generation, outcome, via = row
     return AuditEntry(
         at=datetime.fromisoformat(at),
-        actor=Actor(kind="agent" if kind == "agent" else "cli", name=name, session_id=session),
+        actor=Actor(kind=_KINDS.get(kind, "cli"), name=name, session_id=session, via=via),
         reason=reason,
         change=_CHANGE.validate_json(what),
         generation=generation,

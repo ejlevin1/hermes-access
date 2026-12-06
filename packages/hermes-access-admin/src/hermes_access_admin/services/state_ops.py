@@ -84,6 +84,7 @@ def _assign(work: WorkingState, op: AssignMembership) -> None:
     work.ensure(parent)
     if parent not in child.parents:
         child.parents.append(parent)
+        work.membership_owners.pop((member, parent), None)
 
 
 def _unassign(work: WorkingState, op: RemoveMembership) -> None:
@@ -92,6 +93,7 @@ def _unassign(work: WorkingState, op: RemoveMembership) -> None:
     if parent not in child.parents:
         raise NotFoundError(f"{member} is not a member of {parent}")
     child.parents.remove(parent)
+    work.membership_owners.pop((member, parent), None)
 
 
 def _upsert(work: WorkingState, op: UpsertEntity) -> None:
@@ -112,9 +114,7 @@ def _upsert(work: WorkingState, op: UpsertEntity) -> None:
 def _remove_entity(work: WorkingState, op: RemoveEntity) -> None:
     ref = normalise(op.entity)
     work.require(ref)
-    del work.entities[ref]
-    for ent in work.entities.values():
-        ent.parents = [p for p in ent.parents if p != ref]
+    work.forget(ref)
 
 
 def _apply_entity_op(work: WorkingState, op: ChangeOp) -> bool:
@@ -195,6 +195,7 @@ def _apply_policy_op(work: WorkingState, op: ChangeOp) -> None:
         if op.name not in work.apps:
             raise NotFoundError(f"no such app: {op.name}")
         del work.apps[op.name]
+        users_ops.remove_app_objects(work, op.name)
         owner = f"{OWNER_APP_PREFIX}{op.name}"
         work.policies = {k: p for k, p in work.policies.items() if p.owner != owner}
 
