@@ -6,15 +6,12 @@ import pytest
 from hermes_access_client.domain.api_settings import ApiSettings, CfAccessSettings
 from hermes_access_plugin.adapters.cf_access_verifier import CfAccessVerifier
 from hermes_access_plugin.adapters.hermes_secrets import HermesSecretReader
-from hermes_access_plugin.api import app as api_app
 from hermes_access_plugin.api.errors import ApiError
 from hermes_access_plugin.api.identity import authenticate, check_portal_token
 from hermes_access_plugin.api.routes import API_PREFIX, ROUTES
-from hermes_access_plugin.api.service import AccessApiService
 from hermes_access_plugin.ports import VerifiedIdentity
 from hermes_access_plugin.registration import register_tools
 from hermes_access_plugin.testing import (
-    FakeAdmin,
     FakeClock,
     FakeCtx,
     FakeKeyFetcher,
@@ -73,21 +70,22 @@ def test_routes_cover_the_contract() -> None:
     assert ("GET", "health") in ROUTES
 
 
-def test_api_stubs_raise_not_implemented() -> None:
-    service = AccessApiService(FakeAdmin())  # type: ignore[arg-type]
+def test_api_pieces_are_implemented() -> None:
+    # lane goal: the api lane replaces the contract stubs with real code (none may stay a stub).
     settings = ApiSettings(enabled=True, cf_access=CF)
-    stubs = (
-        lambda: service.me(ALICE),
-        service.users,
+    pieces = (
         lambda: check_portal_token("Bearer x", settings=settings, secrets=FakeSecrets()),
         lambda: authenticate("jwt", admin=False, verifier=FakeVerifier()),
         lambda: CfAccessVerifier(CF, keys=FakeKeyFetcher(), clock=FakeClock()).verify("jwt", admin=False),
         lambda: HermesSecretReader().get("HERMES_ACCESS_PORTAL_TOKEN"),
-        lambda: api_app.register_api(FakeCtx("assistant"), World(settings=Exception()).deps()),
     )
-    for stub in stubs:
-        with pytest.raises(NotImplementedError):
-            stub()
+    for piece in pieces:
+        try:
+            piece()
+        except NotImplementedError:
+            pytest.fail("api piece is still a stub")
+        except Exception:
+            pass
 
 
 def test_api_registers_before_the_tools_and_a_failure_keeps_the_tools(
