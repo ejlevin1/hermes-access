@@ -33,3 +33,22 @@ class PublishError(AccessAdminError):
 
 class InventoryError(AccessAdminError):
     """The Hermes home could not be inventoried."""
+
+
+class OwnershipError(AccessAdminError):
+    """An op touches a row another owner manages (``app:<name>`` or ``sync:entra``) without an override."""
+
+    def __init__(self, object: str, owner: str, op: str) -> None:
+        super().__init__(f"{op}: {object} is owned by {owner!r}")
+        self.object = object
+        self.owner = owner
+        self.op = op
+
+
+class GenerationMovedError(ConflictError):
+    """``apply`` was given an ``expected_generation`` the store has moved past (re-read, then retry)."""
+
+    def __init__(self, expected: int, actual: int) -> None:
+        super().__init__(f"store is at generation {actual}, not the expected {expected}")
+        self.expected = expected
+        self.actual = actual

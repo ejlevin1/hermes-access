@@ -99,8 +99,10 @@ def test_ops_are_frozen() -> None:
 def test_actor_kinds() -> None:
     assert Actor(kind="agent", name="assistant", session_id="s1").session_id == "s1"
     assert Actor(kind="cli", name="alice@example.com").session_id is None
+    web = TypeAdapter(Actor).validate_python({"kind": "web", "name": "alice@example.com", "via": "portal"})
+    assert (web.via, web.override_reason) == ("portal", None)
     with pytest.raises(ValidationError):
-        TypeAdapter(Actor).validate_python({"kind": "web", "name": "x"})
+        TypeAdapter(Actor).validate_python({"kind": "robot", "name": "x"})
 
 
 @pytest.mark.parametrize(
@@ -155,6 +157,7 @@ def test_apply_signature_is_keyword_only() -> None:
         "dry_run",
         "actor",
         "reason",
+        "expected_generation",
     ]
 
 

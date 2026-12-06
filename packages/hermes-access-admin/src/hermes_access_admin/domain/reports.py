@@ -10,6 +10,14 @@ from typing import Literal
 from hermes_access_client.domain.refs import ActionRef, CedarValue, EntityRef
 
 from hermes_access_admin.domain.changes import Actor, ChangeSet
+from hermes_access_admin.domain.records import (
+    OWNER_ADMIN,
+    EntityOwner,
+    LinkRecord,
+    MembershipOwner,
+    UserInfo,
+    UserState,
+)
 
 EntityKind = Literal["user", "group", "role", "profile", "board"]
 """The ``Hermes::`` entity kinds the admin lists (``Hermes::User`` -> ``user``)."""
@@ -52,6 +60,26 @@ class StoreState:
     entities: tuple[EntityRecord, ...] = ()
     policies: tuple[PolicyRecord, ...] = ()
     apps: tuple[AppRecord, ...] = ()
+    users: tuple[UserInfo, ...] = ()
+    entity_owners: tuple[EntityOwner, ...] = ()
+    membership_owners: tuple[MembershipOwner, ...] = ()
+    default_roles: tuple[str, ...] = ()
+    links: tuple[LinkRecord, ...] = ()
+
+    def user(self, email: str) -> UserInfo | None:
+        """The v2 info of ``email`` (already lower-case), None when the store has none."""
+        return next((u for u in self.users if u.email == email), None)
+
+    def owner_of(self, ref: EntityRef) -> str:
+        """The owner of a user/group/role row (``admin`` when none is recorded)."""
+        return next((o.owner for o in self.entity_owners if o.ref == ref), OWNER_ADMIN)
+
+    def membership_owner(self, member: EntityRef, parent: EntityRef) -> str:
+        """The owner of the ``member`` -> ``parent`` edge (``admin`` when none is recorded)."""
+        return next(
+            (o.owner for o in self.membership_owners if o.member == member and o.parent == parent),
+            OWNER_ADMIN,
+        )
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -242,3 +270,28 @@ class SinkStatus:
     name: str
     generation: int | None
     mode_ok: bool
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class UserView:
+    """One user as the portal and ``user_view`` show it: info plus the ids of direct roles and groups."""
+
+    email: str
+    state: UserState
+    name: str | None = None
+    roles: tuple[str, ...] = ()
+    groups: tuple[str, ...] = ()
+    first_seen: datetime | None = None
+    last_seen: datetime | None = None
+    defaults_applied_at: datetime | None = None
+    owner: str = OWNER_ADMIN
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ProvisionResult:
+    """What ``provision`` did: the user now, whether this call created or activated it (Default roles
+    applied, generation bumped) and the new generation (None when it only touched ``last_seen``)."""
+
+    user: UserView
+    provisioned: bool
+    generation: int | None = None

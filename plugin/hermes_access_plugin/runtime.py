@@ -15,6 +15,7 @@ from hermes_access_client.domain.settings import AccessSettings
 from pydantic import BaseModel, ValidationError
 from pydantic_core import ErrorDetails
 
+from .api.deps import ApiDeps
 from .results import error_json, ok_json
 
 log = logging.getLogger(__name__)
@@ -30,6 +31,7 @@ class Deps:
     build_admin: Callable[[AccessSettings], AdminApi]
     session_id: Callable[[], str]
     published_generation: Callable[[AccessSettings], int | None]
+    api: ApiDeps | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

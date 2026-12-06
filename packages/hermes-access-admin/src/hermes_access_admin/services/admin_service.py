@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 from datetime import UTC, datetime
 
+from hermes_access_client.domain.manifest_v2 import manifest_v1_view
 from hermes_access_client.domain.refs import EntityRef
 from hermes_access_client.domain.settings import AccessSettings
 from hermes_access_client.ports import Clock, PolicyEngine
@@ -16,10 +17,12 @@ from hermes_access_client.ports import Clock, PolicyEngine
 from hermes_access_admin.domain.changes import Actor, ChangeSet, RegisterApp
 from hermes_access_admin.domain.errors import (
     AccessAdminError,
+    GenerationMovedError,
     NotFoundError,
     PublishError,
     ValidationFailedError,
 )
+from hermes_access_admin.domain.records import LinkRecord
 from hermes_access_admin.domain.reports import (
     AppRecord,
     AuditEntry,
@@ -33,9 +36,11 @@ from hermes_access_admin.domain.reports import (
     InventoryItem,
     PolicyRecord,
     PolicyTestResult,
+    ProvisionResult,
     PublishResult,
     StoreState,
     SyncReport,
+    UserView,
 )
 from hermes_access_admin.ports import AccessRepository, HermesInventory, SnapshotSink
 from hermes_access_admin.services.check import check_state
@@ -149,7 +154,13 @@ class AdminService:
             for op in change.ops
             if isinstance(op, RegisterApp)
             for report in [
-                validate_manifest(op.manifest, registered, engine=self._engine, known=known, run_tests=False)
+                validate_manifest(
+                    manifest_v1_view(op.manifest),
+                    registered,
+                    engine=self._engine,
+                    known=known,
+                    run_tests=False,
+                )
             ]
             if not report.ok
         ]
@@ -179,9 +190,19 @@ class AdminService:
         state = self._repository.load_state()
         return compute_impact(state, self._validate(state, change), engine=self._engine)
 
-    def apply(self, change: ChangeSet, *, dry_run: bool, actor: Actor, reason: str) -> ChangeResult:
+    def apply(
+        self,
+        change: ChangeSet,
+        *,
+        dry_run: bool,
+        actor: Actor,
+        reason: str,
+        expected_generation: int | None = None,
+    ) -> ChangeResult:
         """See ``AdminApi.apply``."""
         state = self._repository.load_state()
+        if expected_generation is not None and expected_generation != state.generation:
+            raise GenerationMovedError(expected_generation, state.generation)
         try:
             after = self._validate(state, change)
         except AccessAdminError as exc:
@@ -274,3 +295,33 @@ class AdminService:
         health = self._repository.health()
         statuses = tuple(sink.status() for sink in self._sinks)
         return DoctorReport(checks=doctor_checks(self._settings, health, statuses))
+
+    # -- users, links (store v2) -----------------------------------------------------------------------
+
+    def provision(self, email: str, *, name: str | None, actor: Actor) -> ProvisionResult:
+        """See ``AdminApi.provision``."""
+        raise NotImplementedError("provision is not implemented yet")
+
+    def user_view(self, email: str) -> UserView:
+        """See ``AdminApi.user_view``."""
+        raise NotImplementedError("user_view is not implemented yet")
+
+    def list_users(self) -> tuple[UserView, ...]:
+        """See ``AdminApi.list_users``."""
+        raise NotImplementedError("list_users is not implemented yet")
+
+    def visible_links(self, email: str) -> tuple[LinkRecord, ...]:
+        """See ``AdminApi.visible_links``."""
+        raise NotImplementedError("visible_links is not implemented yet")
+
+    def list_links(self) -> tuple[LinkRecord, ...]:
+        """See ``AdminApi.list_links``."""
+        return self._repository.load_state().links
+
+    def default_roles(self) -> tuple[str, ...]:
+        """See ``AdminApi.default_roles``."""
+        return self._repository.load_state().default_roles
+
+    def generation(self) -> int:
+        """See ``AdminApi.generation``."""
+        return self._repository.load_state().generation
