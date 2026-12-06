@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { AppRoutes } from "./App";
 import { makeMeResponse } from "./test/fixtures";
@@ -34,11 +34,10 @@ describe("AppRoutes", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Users" })).toBeInTheDocument();
   });
 
-  it("stub pages show an empty state", async () => {
+  it.each(ROUTES)("%s renders its page inside the shell main landmark", async (path, title) => {
     mockApi({ "GET /api/me": makeMeResponse() });
-    renderWithProviders(<AppRoutes />, { path: "/admin/apps" });
-    expect(
-      await screen.findByRole("heading", { level: 2, name: "No apps registered yet" }),
-    ).toBeInTheDocument();
+    renderWithProviders(<AppRoutes />, { path });
+    const h1 = await screen.findByRole("heading", { level: 1, name: title });
+    expect(within(screen.getByRole("main")).getByRole("heading", { level: 1 })).toBe(h1);
   });
 });
