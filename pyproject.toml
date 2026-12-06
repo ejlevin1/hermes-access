@@ -16,6 +16,8 @@ dev = [
   "pylint>=3.3",
   "commitizen>=4",
   "types-pyyaml>=6",
+  "aiohttp>=3.10,<4",
+  "cryptography>=43",
 ]
 
 [tool.pytest.ini_options]
@@ -29,6 +31,7 @@ testpaths = [
 markers = [
   "perf: performance targets (run with -m perf)",
   "adapter: thin integration tests against real files, SQLite, Cedar",
+  "compat: installs the published hermes-access-client 0.1.x from PyPI (network)",
 ]
 
 [tool.ruff]
@@ -63,6 +66,8 @@ max-returns = 6
 [tool.ruff.lint.per-file-ignores]
 "packages/*/src/*/adapters/**" = ["TID251"]
 "packages/*/src/*/app.py" = ["TID251"]
+"plugin/hermes_access_plugin/adapters/**" = ["TID251"]
+"plugin/hermes_access_plugin/wiring.py" = ["TID251"]
 "packages/*/src/*/cli/**" = ["T20", "FBT"]
 "plugin/tests/**" = ["ANN", "PLR2004", "TID251", "ARG", "FBT"]
 "packages/*/tests/**" = ["ANN", "PLR2004", "TID251", "ARG", "FBT"]

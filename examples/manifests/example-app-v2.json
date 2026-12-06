@@ -1,0 +1,39 @@
+{
+  "v": 2,
+  "app": "example-app",
+  "namespace": "ExampleApp",
+  "schema": "namespace ExampleApp {\n  entity Feature in [Hermes::Board] { name: String };\n  action \"feature.use\" appliesTo { principal: [Hermes::User], resource: [Feature], context: Hermes::Context };\n}\n",
+  "default_policies": [
+    {
+      "id": "example-app-staff-use-feature",
+      "text": "permit(principal in Hermes::Role::\"example-app-staff\", action == ExampleApp::Action::\"feature.use\", resource is ExampleApp::Feature);"
+    }
+  ],
+  "tests": [
+    {
+      "name": "user without the staff role is denied",
+      "principal": "alice@example.com",
+      "groups": [],
+      "action": "ExampleApp::Action::\"feature.use\"",
+      "resource": "ExampleApp::Feature::\"export\"",
+      "context": {
+        "client": "web",
+        "app": "example-app"
+      },
+      "expect": "deny"
+    }
+  ],
+  "roles": [
+    {
+      "id": "example-app-staff",
+      "description": "May use ExampleApp features."
+    }
+  ],
+  "launcher": {
+    "title": "ExampleApp",
+    "url": "https://app.example.com/",
+    "icon": "app",
+    "description": "The example application.",
+    "roles": ["example-app-staff"]
+  }
+}

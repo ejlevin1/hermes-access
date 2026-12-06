@@ -35,6 +35,10 @@ class AccessRepository(Protocol):
         generation is not bumped."""
         ...
 
+    def touch_user(self, email: str, at: datetime) -> None:
+        """Set ``last_seen`` of ``email`` to ``at`` (no generation, no audit row; unknown user: no-op)."""
+        ...
+
     def health(self) -> StoreHealth:
         """Path, generation, schema version, writability and file mode of the store."""
         ...

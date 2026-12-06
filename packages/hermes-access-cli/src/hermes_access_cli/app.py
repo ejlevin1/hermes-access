@@ -10,6 +10,7 @@ from pathlib import Path
 from hermes_access_admin.app import build_admin
 from hermes_access_admin.services.api import AdminApi
 from hermes_access_client.app import load_settings, lookup_from_env
+from hermes_access_client.domain.api_settings import api_settings_path
 from hermes_access_client.domain.resolve import choose_config, config_candidates
 
 from hermes_access_cli.domain.runtime import LoadedConfig, Runtime
@@ -32,6 +33,11 @@ def config_target(path: Path | None) -> Path:
     return config_candidates(lookup_from_env(path))[0]
 
 
+def api_config_path(path: Path | None) -> Path:
+    """Where ``hermes-access-api.yaml`` is: ``$HERMES_ACCESS_API_CONFIG`` or next to the access config."""
+    return api_settings_path(os.environ, load_config(path).path)
+
+
 def os_user() -> str:
     """The OS user name from the password database."""
     return pwd.getpwuid(os.getuid()).pw_name
@@ -45,5 +51,10 @@ def utc_now() -> datetime:
 def default_runtime() -> Runtime:
     """The runtime the installed command uses."""
     return Runtime(
-        admin=build_service, load_config=load_config, config_target=config_target, now=utc_now, user=os_user
+        admin=build_service,
+        load_config=load_config,
+        config_target=config_target,
+        now=utc_now,
+        user=os_user,
+        api_config_path=api_config_path,
     )

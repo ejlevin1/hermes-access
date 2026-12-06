@@ -14,7 +14,7 @@ from hermes_access_admin.domain.reports import EntityKind
 from hermes_access_client.domain.refs import GROUP_TYPE, ROLE_TYPE, EntityRef
 
 from hermes_access_cli.cli.changes import apply_change
-from hermes_access_cli.cli.options import DryRunOpt, Format, FormatOpt, ReasonOpt
+from hermes_access_cli.cli.options import DryRunOpt, Format, FormatOpt, OverrideOpt, ReasonOpt
 from hermes_access_cli.cli.parse import entity_ref, parse_value
 from hermes_access_cli.cli.render import emit, entities_text, entity_text
 from hermes_access_cli.cli.state import cli_context, guarded
@@ -75,10 +75,11 @@ def membership_group(name: str, kind: EntityKind) -> typer.Typer:
         groups: GroupsOpt = [],  # noqa: B006
         dry_run: DryRunOpt = False,
         reason: ReasonOpt = "",
+        override: OverrideOpt = None,
     ) -> None:
         """Add the entity to roles/groups."""
         ops = membership_ops(kind, ident, roles, groups, remove=False)
-        apply_change(ctx, ops, dry_run=dry_run, reason=reason, fmt=Format.text)
+        apply_change(ctx, ops, dry_run=dry_run, reason=reason, fmt=Format.text, override=override)
 
     @group.command("remove")
     @guarded
@@ -89,10 +90,11 @@ def membership_group(name: str, kind: EntityKind) -> typer.Typer:
         groups: GroupsOpt = [],  # noqa: B006
         dry_run: DryRunOpt = False,
         reason: ReasonOpt = "",
+        override: OverrideOpt = None,
     ) -> None:
         """Remove the entity from roles/groups."""
         ops = membership_ops(kind, ident, roles, groups, remove=True)
-        apply_change(ctx, ops, dry_run=dry_run, reason=reason, fmt=Format.text)
+        apply_change(ctx, ops, dry_run=dry_run, reason=reason, fmt=Format.text, override=override)
 
     return group
 
@@ -111,20 +113,36 @@ def attr_group(name: str, kind: EntityKind) -> typer.Typer:
         value: Annotated[str, typer.Argument(help='JSON literal (true, 3, ["a"]) or a plain string.')],
         dry_run: DryRunOpt = False,
         reason: ReasonOpt = "",
+        override: OverrideOpt = None,
     ) -> None:
         """Set an attribute."""
-        apply_change(ctx, attr_ops(kind, ident, attr, value), dry_run=dry_run, reason=reason, fmt=Format.text)
+        apply_change(
+            ctx,
+            attr_ops(kind, ident, attr, value),
+            dry_run=dry_run,
+            reason=reason,
+            fmt=Format.text,
+            override=override,
+        )
 
     @group.command("unset-attr")
     @guarded
-    def unset_attr(
+    def unset_attr(  # noqa: PLR0913, PLR0917 - one parameter per CLI option
         ctx: typer.Context,
         ident: Annotated[str, typer.Argument(metavar="ID")],
         attr: Annotated[str, typer.Argument(metavar="NAME")],
         dry_run: DryRunOpt = False,
         reason: ReasonOpt = "",
+        override: OverrideOpt = None,
     ) -> None:
         """Remove an optional attribute."""
-        apply_change(ctx, attr_ops(kind, ident, attr, None), dry_run=dry_run, reason=reason, fmt=Format.text)
+        apply_change(
+            ctx,
+            attr_ops(kind, ident, attr, None),
+            dry_run=dry_run,
+            reason=reason,
+            fmt=Format.text,
+            override=override,
+        )
 
     return group

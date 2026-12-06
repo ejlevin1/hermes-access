@@ -9,17 +9,21 @@ from __future__ import annotations
 import logging
 from datetime import UTC, datetime
 
+from hermes_access_client.domain.ids import user_id
+from hermes_access_client.domain.manifest_v2 import manifest_v1_view
 from hermes_access_client.domain.refs import EntityRef
 from hermes_access_client.domain.settings import AccessSettings
 from hermes_access_client.ports import Clock, PolicyEngine
 
-from hermes_access_admin.domain.changes import Actor, ChangeSet, RegisterApp
+from hermes_access_admin.domain.changes import Actor, ChangeSet, ProvisionUser, RegisterApp
 from hermes_access_admin.domain.errors import (
     AccessAdminError,
+    GenerationMovedError,
     NotFoundError,
     PublishError,
     ValidationFailedError,
 )
+from hermes_access_admin.domain.records import LinkRecord
 from hermes_access_admin.domain.reports import (
     AppRecord,
     AuditEntry,
@@ -33,18 +37,28 @@ from hermes_access_admin.domain.reports import (
     InventoryItem,
     PolicyRecord,
     PolicyTestResult,
+    ProvisionResult,
     PublishResult,
     StoreState,
     SyncReport,
+    UserView,
 )
 from hermes_access_admin.ports import AccessRepository, HermesInventory, SnapshotSink
 from hermes_access_admin.services.check import check_state
 from hermes_access_admin.services.doctor import doctor_checks
+from hermes_access_admin.services.grants.links import visible_links
 from hermes_access_admin.services.impact import compute_impact
 from hermes_access_admin.services.manifest_tests import run_state_tests
+from hermes_access_admin.services.ownership import check_ownership, overridden
 from hermes_access_admin.services.publisher import build_snapshot, stored_manifest
 from hermes_access_admin.services.state_ops import apply_change, normalise, type_of
 from hermes_access_admin.services.sync import plan_sync, report_for
+from hermes_access_admin.services.user_views import (
+    all_user_views,
+    find_user,
+    needs_provisioning,
+    user_view_of,
+)
 from hermes_access_admin.services.validator import validate_manifest, validate_state
 
 log = logging.getLogger(__name__)
@@ -149,7 +163,13 @@ class AdminService:
             for op in change.ops
             if isinstance(op, RegisterApp)
             for report in [
-                validate_manifest(op.manifest, registered, engine=self._engine, known=known, run_tests=False)
+                validate_manifest(
+                    manifest_v1_view(op.manifest),
+                    registered,
+                    engine=self._engine,
+                    known=known,
+                    run_tests=False,
+                )
             ]
             if not report.ok
         ]
@@ -179,10 +199,22 @@ class AdminService:
         state = self._repository.load_state()
         return compute_impact(state, self._validate(state, change), engine=self._engine)
 
-    def apply(self, change: ChangeSet, *, dry_run: bool, actor: Actor, reason: str) -> ChangeResult:
+    def apply(
+        self,
+        change: ChangeSet,
+        *,
+        dry_run: bool,
+        actor: Actor,
+        reason: str,
+        expected_generation: int | None = None,
+    ) -> ChangeResult:
         """See ``AdminApi.apply``."""
         state = self._repository.load_state()
+        if expected_generation is not None and expected_generation != state.generation:
+            raise GenerationMovedError(expected_generation, state.generation)
         try:
+            for op in change.ops:
+                check_ownership(state, op, actor)
             after = self._validate(state, change)
         except AccessAdminError as exc:
             if not dry_run:
@@ -197,6 +229,9 @@ class AdminService:
                     change, actor, reason, f"policy tests failed: {', '.join(t.name for t in failed)}"
                 )
             return ChangeResult(impact=impact, tests=tests, generation=None, applied=False)
+        used = overridden(state, change, actor)
+        if used:
+            reason = f"{reason} [override: {actor.override_reason}; {', '.join(used)}]"
         generation = self._repository.apply(change, actor=actor, reason=reason)
         published = self._publish_after_write()
         return ChangeResult(
@@ -274,3 +309,45 @@ class AdminService:
         health = self._repository.health()
         statuses = tuple(sink.status() for sink in self._sinks)
         return DoctorReport(checks=doctor_checks(self._settings, health, statuses))
+
+    # -- users, links (store v2) -----------------------------------------------------------------------
+
+    def provision(self, email: str, *, name: str | None, actor: Actor) -> ProvisionResult:
+        """See ``AdminApi.provision``."""
+        state = self._repository.load_state()
+        view = find_user(state, email)
+        if view is not None and view.state == "disabled":
+            return ProvisionResult(user=view, provisioned=False)
+        if not needs_provisioning(state, email):
+            self._repository.touch_user(user_id(email), self._now())
+            return ProvisionResult(user=user_view_of(self._repository.load_state(), email), provisioned=False)
+        change = ChangeSet(ops=(ProvisionUser(email=email, name=name, state="active", at=self._now()),))
+        result = self.apply(change, dry_run=False, actor=actor, reason="first visit")
+        if not result.applied:
+            raise ValidationFailedError(f"cannot provision {email}: policy tests fail on the new state")
+        user = user_view_of(self._repository.load_state(), email)
+        return ProvisionResult(user=user, provisioned=True, generation=result.generation)
+
+    def user_view(self, email: str) -> UserView:
+        """See ``AdminApi.user_view``."""
+        return user_view_of(self._repository.load_state(), email)
+
+    def list_users(self) -> tuple[UserView, ...]:
+        """See ``AdminApi.list_users``."""
+        return all_user_views(self._repository.load_state())
+
+    def visible_links(self, email: str) -> tuple[LinkRecord, ...]:
+        """See ``AdminApi.visible_links``."""
+        return visible_links(self._repository.load_state(), email)
+
+    def list_links(self) -> tuple[LinkRecord, ...]:
+        """See ``AdminApi.list_links``."""
+        return self._repository.load_state().links
+
+    def default_roles(self) -> tuple[str, ...]:
+        """See ``AdminApi.default_roles``."""
+        return self._repository.load_state().default_roles
+
+    def generation(self) -> int:
+        """See ``AdminApi.generation``."""
+        return self._repository.load_state().generation

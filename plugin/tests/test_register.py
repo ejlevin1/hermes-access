@@ -18,14 +18,15 @@ PLUGIN_DIR = Path(__file__).resolve().parents[1]
 def test_listed_profile_gets_all_tools_with_valid_schemas(world: World) -> None:
     ctx = FakeCtx("assistant")
     register_tools(ctx, world.deps())
-    assert len(ctx.tools) == 13
+    assert len(ctx.tools) == 22
     for name, entry in ctx.tools.items():
         assert entry["toolset"] == TOOLSET
         schema = entry["schema"]
         assert schema["name"] == name
         assert schema["description"]
         assert schema["parameters"]["type"] == "object"
-        assert schema["parameters"]["properties"]
+        if name != "access_default_roles":  # takes no arguments
+            assert schema["parameters"]["properties"]
         assert callable(entry["handler"])
 
 
@@ -35,9 +36,19 @@ def test_write_schemas_require_reason_and_default_dry_run(world: World) -> None:
     writes = [
         n
         for n in ctx.tools
-        if n not in {"access_show", "access_list", "access_check", "access_audit", "access_impact"}
+        if n
+        not in {
+            "access_show",
+            "access_list",
+            "access_check",
+            "access_audit",
+            "access_impact",
+            "access_users",
+            "access_links",
+            "access_default_roles",
+        }
     ]
-    assert len(writes) == 8
+    assert len(writes) == 14
     for name in writes:
         params = ctx.tools[name]["schema"]["parameters"]
         assert "reason" in params["required"]
@@ -117,8 +128,9 @@ def test_plugin_yaml_lists_exactly_the_registered_tools(world: World) -> None:
     assert manifest["kind"] == "standalone"
     assert manifest["hooks"] == manifest["provides_hooks"] == []
     assert sorted(manifest["provides_tools"]) == sorted(ctx.tools) == sorted(s.name for s in TOOLS)
-    (dep,) = manifest["python_dependencies"]
-    assert dep.startswith("hermes-access-admin") and "<" in dep
+    admin_deps = [d for d in manifest["python_dependencies"] if d.startswith("hermes-access-admin")]
+    assert len(admin_deps) == 1 and "<" in admin_deps[0]
+    assert any(d.startswith("cryptography>=") for d in manifest["python_dependencies"])
 
 
 def test_session_id_is_empty_outside_hermes() -> None:

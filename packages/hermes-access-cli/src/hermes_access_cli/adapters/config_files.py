@@ -5,7 +5,10 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+import yaml
 from hermes_access_admin.domain.reports import ValidationIssue, ValidationReport
+from hermes_access_client.domain.api_settings import parse_api_settings
+from hermes_access_client.domain.errors import ConfigError
 from hermes_access_client.domain.settings import AccessSettings, FileLocation
 
 from hermes_access_cli.domain.errors import InputError
@@ -74,4 +77,23 @@ def inspect_config(path: Path, settings: AccessSettings) -> ValidationReport:
             issues.append(_issue("path", f"{target} is a directory", name))
         elif not (os.access(target, os.W_OK) if target.exists() else _writable_dir(target.parent)):
             issues.append(_issue("writable", f"{target} is not writable", name))
+    return ValidationReport(issues=tuple(issues))
+
+
+def inspect_api_config(path: Path) -> ValidationReport:
+    """Check ``hermes-access-api.yaml``: it exists, mode 0600 and parses as ``ApiSettings`` v1.
+
+    Only the *name* of the token variable is part of the file; no token is read or printed."""
+    if not path.is_file():
+        return ValidationReport(issues=(_issue("missing", f"{path} not found", str(path)),))
+    issues: list[ValidationIssue] = []
+    mode = path.stat().st_mode & 0o777
+    if mode != OWNER_ONLY:
+        issues.append(_issue("mode", f"API config mode is {mode:04o}, expected 0600", str(path)))
+    try:
+        parse_api_settings(yaml.safe_load(path.read_text(encoding="utf-8")))
+    except (yaml.YAMLError, OSError) as exc:
+        issues.append(_issue("parse", f"{path} cannot be read as YAML: {exc}", str(path)))
+    except ConfigError as exc:
+        issues.append(_issue("schema", str(exc), str(path)))
     return ValidationReport(issues=tuple(issues))

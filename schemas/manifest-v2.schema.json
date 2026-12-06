@@ -1,0 +1,233 @@
+{
+  "$defs": {
+    "LauncherDecl": {
+      "additionalProperties": false,
+      "description": "The app's landing link, shown to users holding any of ``roles`` (none = every active user).",
+      "properties": {
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "icon": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Icon"
+        },
+        "roles": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Roles",
+          "type": "array"
+        },
+        "title": {
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "url": {
+          "pattern": "^(https?://|/)\\S*$",
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "url"
+      ],
+      "title": "LauncherDecl",
+      "type": "object"
+    },
+    "PolicyTestCase": {
+      "additionalProperties": false,
+      "description": "A policy test: ``principal`` is an email, ``action``/``resource`` Cedar uids\n(``ExampleApp::Action::\"feature.use\"``); ``groups`` None means UNKNOWN.",
+      "properties": {
+        "action": {
+          "title": "Action",
+          "type": "string"
+        },
+        "context": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Context",
+          "type": "object"
+        },
+        "expect": {
+          "enum": [
+            "allow",
+            "deny"
+          ],
+          "title": "Expect",
+          "type": "string"
+        },
+        "groups": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": [],
+          "title": "Groups"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "principal": {
+          "minLength": 1,
+          "title": "Principal",
+          "type": "string"
+        },
+        "resource": {
+          "title": "Resource",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "principal",
+        "action",
+        "resource",
+        "expect"
+      ],
+      "title": "PolicyTestCase",
+      "type": "object"
+    },
+    "PolicyText": {
+      "additionalProperties": false,
+      "description": "One Cedar policy statement with its stable id (exactly one ``permit``/``forbid`` per text).",
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "text": {
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text"
+      ],
+      "title": "PolicyText",
+      "type": "object"
+    },
+    "RoleDecl": {
+      "additionalProperties": false,
+      "description": "A role the app needs: created (owned by ``app:<name>``) when the manifest is registered.",
+      "properties": {
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "parents": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Parents",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "RoleDecl",
+      "type": "object"
+    }
+  },
+  "$id": "https://github.com/ejlevin1/hermes-access/blob/main/schemas/manifest-v2.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Manifest v2 (``extra=\"forbid\"``): the v1 fields, ``roles`` and an optional ``launcher``.",
+  "properties": {
+    "app": {
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "title": "App",
+      "type": "string"
+    },
+    "default_policies": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/PolicyText"
+      },
+      "title": "Default Policies",
+      "type": "array"
+    },
+    "launcher": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LauncherDecl"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "namespace": {
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+      "title": "Namespace",
+      "type": "string"
+    },
+    "roles": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/RoleDecl"
+      },
+      "title": "Roles",
+      "type": "array"
+    },
+    "schema": {
+      "title": "Schema",
+      "type": "string"
+    },
+    "tests": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/PolicyTestCase"
+      },
+      "title": "Tests",
+      "type": "array"
+    },
+    "v": {
+      "const": 2,
+      "default": 2,
+      "title": "V",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "app",
+    "namespace",
+    "schema"
+  ],
+  "title": "ManifestV2",
+  "type": "object"
+}

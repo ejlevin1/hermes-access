@@ -21,12 +21,14 @@ from hermes_access_admin.domain.changes import (
 )
 from hermes_access_admin.domain.errors import (
     ConflictError,
+    GenerationMovedError,
     NotFoundError,
     PublishError,
     ValidationFailedError,
 )
 from hermes_access_admin.domain.reports import CheckRequest
 from hermes_access_admin.ports import SnapshotSink
+from hermes_access_admin.services import admin_service
 from hermes_access_admin.services.admin_service import AdminService
 from hermes_access_client.adapters.cedar_engine import CedarEngine
 from hermes_access_client.domain.manifest import Manifest
@@ -328,3 +330,55 @@ def test_unknown_names_raise_not_found(env: Env) -> None:
     ):
         with pytest.raises(NotFoundError):
             call()
+
+
+# -- store v2 contract (lane contract) ---------------------------------------------------------------
+
+
+def test_apply_with_a_moved_expected_generation_writes_nothing(env: Env) -> None:
+    env.apply(*_family_can_view())
+    generation = env.service.generation()
+    with pytest.raises(GenerationMovedError) as caught:
+        env.service.apply(
+            ChangeSet(ops=(AssignMembership(member=BOB, parent=FAMILY),)),
+            dry_run=False,
+            actor=ACTOR,
+            reason="stale",
+            expected_generation=generation - 1,
+        )
+    assert (caught.value.expected, caught.value.actual) == (generation - 1, generation)
+    assert env.service.generation() == generation
+
+
+def test_apply_with_the_current_expected_generation_applies(env: Env) -> None:
+    result = env.service.apply(
+        ChangeSet(ops=_family_can_view()),
+        dry_run=False,
+        actor=ACTOR,
+        reason="fresh",
+        expected_generation=env.service.generation(),
+    )
+    assert result.applied
+
+
+def test_v2_reads_default_on_a_fresh_store(env: Env) -> None:
+    assert env.service.default_roles() == ()
+    assert env.service.list_links() == ()
+    assert env.service.generation() == 0
+
+
+def test_visible_links_delegates_to_grants_links(env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    """INTENDED-CHANGE (lane grants): stub pin replaced by the real delegation.
+
+    AdminService.visible_links hands the loaded store state and the email to
+    services/grants/links.visible_links and returns its result unchanged.
+    """
+    calls: list[str] = []
+
+    def fake(state: object, email: str) -> tuple[()]:
+        calls.append(email)
+        return ()
+
+    monkeypatch.setattr(admin_service, "visible_links", fake)
+    assert env.service.visible_links("alice@example.com") == ()
+    assert calls == ["alice@example.com"]

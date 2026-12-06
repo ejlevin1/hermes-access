@@ -9,14 +9,18 @@ import pytest
 from hermes_access_admin.domain.changes import (
     AddPolicy,
     AssignMembership,
+    ProvisionUser,
     RegisterApp,
     RemoveApp,
     RemoveMembership,
     RemovePolicy,
     SetAttr,
     SetPolicyEnabled,
+    SetUserState,
+    SyncEntraGroups,
     UnsetAttr,
 )
+from hermes_access_admin.domain.errors import OwnershipError
 from hermes_access_cli.adapters.memory import MOMENT, AppliedChange, InMemoryAdmin
 from hermes_access_cli.cli.main import app
 from hermes_access_cli.domain.runtime import Runtime
@@ -281,3 +285,89 @@ def test_impact_change_file(run: Runner, admin: InMemoryAdmin, tmp_path: Path) -
 
 def test_version_command(run: Runner) -> None:
     assert run("version").output.startswith("hermes-access ")
+
+
+def test_ownership_error_exits_1_with_owner_and_hint(run: Runner, admin: InMemoryAdmin) -> None:
+    admin.refuse = OwnershipError("link:docs", "app:example-app", "link.remove")
+    result = run("link", "remove", "docs")
+    assert result.exit_code == 1
+    assert result.output.count("app:example-app") == 1
+    assert "--override-owner" in result.output
+
+
+def test_override_owner_reaches_the_actor(run: Runner, admin: InMemoryAdmin) -> None:
+    result = run("entra", "sync", "Alice@Example.com", "--group", "g1=Staff", "--override-owner", "oops")
+    assert result.exit_code == 0
+    applied = only_apply(admin)
+    assert applied.actor.override_reason == "oops"
+    assert isinstance(applied.change.ops[0], SyncEntraGroups)
+    assert applied.change.ops[0].email == "alice@example.com"
+
+
+def test_user_state_and_provision_delegate(run: Runner, admin: InMemoryAdmin) -> None:
+    assert run("user", "state", "Alice@Example.com", "disabled", "--reason", "left").exit_code == 0
+    assert run("user", "provision", "Bob@Example.com", "--invited", "--name", "Bob").exit_code == 0
+    first, second = admin.applies
+    assert first.reason == "left"
+    assert first.change.ops[0] == SetUserState(email="alice@example.com", state="disabled")
+    assert second.change.ops[0] == ProvisionUser(email="bob@example.com", name="Bob", state="invited")
+
+
+def test_dry_run_and_json_format(run: Runner, admin: InMemoryAdmin) -> None:
+    result = run("user", "state", "alice@example.com", "active", "--dry-run", "--format", "json")
+    assert result.exit_code == 0
+    assert only_apply(admin).dry_run is True
+    json.loads(result.output)
+
+
+def test_link_add_and_list(run: Runner, admin: InMemoryAdmin) -> None:
+    added = run("link", "add", "docs", "--title", "Docs", "--url", "https://example.com", "--role", "member")
+    assert added.exit_code == 0
+    assert only_apply(admin).change.ops
+    assert run("link", "list").exit_code == 0
+
+
+def test_defaults_set_and_apply_all(run: Runner, admin: InMemoryAdmin) -> None:
+    assert run("defaults", "show").exit_code == 0
+    assert run("defaults", "set", "member", "guest").exit_code == 0
+    assert run("defaults", "apply-all").exit_code == 0
+    assert len(admin.applies) == 2
+
+
+@pytest.mark.parametrize("principal", ["board:x", "nocolon"])
+def test_grant_bad_principal_exits_2(run: Runner, admin: InMemoryAdmin, principal: str) -> None:
+    result = run("grant", "add", "--principal", principal, "--action", "profile.view", "--any-profile")
+    assert result.exit_code == 2
+    assert not admin.applies
+
+
+def test_grant_add_delegates(run: Runner, admin: InMemoryAdmin) -> None:
+    result = run(
+        "grant",
+        "add",
+        "--principal",
+        "user:Alice@Example.com",
+        "--action",
+        "profile.view",
+        "--profile",
+        "assistant",
+    )
+    assert result.exit_code == 0
+    assert len(admin.applies) == 1
+
+
+def test_entra_bad_group_exits_2(run: Runner, admin: InMemoryAdmin) -> None:
+    result = run("entra", "sync", "alice@example.com", "--group", "nonsense")
+    assert result.exit_code == 2
+    assert not admin.applies
+
+
+def test_validate_api_missing_file_fails(run: Runner, tmp_path: Path) -> None:
+    assert run("config", "validate-api", str(tmp_path / "absent.yaml")).exit_code == 1
+
+
+def test_validate_api_loose_mode_fails(run: Runner, tmp_path: Path) -> None:
+    path = tmp_path / "hermes-access-api.yaml"
+    path.write_text("token_env: HERMES_ACCESS_API_TOKEN\n", encoding="utf-8")
+    path.chmod(0o644)
+    assert run("config", "validate-api", str(path)).exit_code == 1

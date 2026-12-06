@@ -9,6 +9,7 @@ from hermes_access_admin.domain.errors import AccessAdminError
 from hermes_access_client.domain.errors import HermesAccessError
 from hermes_access_client.domain.settings import AccessSettings
 
+from .api.app import register_api
 from .runtime import Deps, ToolHandler
 from .tools.catalog import TOOLS, TOOLSET
 
@@ -33,9 +34,11 @@ class PluginContext(Protocol):
 def register_tools(ctx: PluginContext, deps: Deps) -> None:
     """Register the tools for ``ctx.profile_name`` when ``tools.profiles`` lists it; never raises.
 
-    Sync and republish run first, so a store error leaves the profile with no tools (one warning).
+    Sync and republish run first, so a store error leaves the profile with no tools (one warning). The
+    ``/access/v1`` API registers first, for every profile, and never stops the tools.
     """
     profile = ctx.profile_name
+    register_api_safely(ctx, deps)
     try:
         settings = deps.load_settings()
         if profile not in settings.tools.profiles:
@@ -53,6 +56,16 @@ def register_tools(ctx: PluginContext, deps: Deps) -> None:
             )
     except (HermesAccessError, AccessAdminError, OSError, NotImplementedError) as exc:
         log.warning("hermes-access: plugin disabled for profile %r: %s", profile, exc)
+
+
+def register_api_safely(ctx: PluginContext, deps: Deps) -> None:
+    """Call ``register_api`` when the API is wired (``deps.api``); any failure logs one warning."""
+    if deps.api is None:
+        return
+    try:
+        register_api(ctx, deps)
+    except Exception as exc:  # the API must never take the tools down
+        log.warning("hermes-access: /access/v1 API not registered for profile %r: %s", ctx.profile_name, exc)
 
 
 def sync_and_republish(deps: Deps, settings: AccessSettings) -> None:

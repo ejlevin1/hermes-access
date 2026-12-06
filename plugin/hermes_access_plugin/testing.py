@@ -20,6 +20,9 @@ from hermes_access_admin.domain.reports import (
 from hermes_access_client.domain.refs import EntityRef
 from hermes_access_client.domain.settings import AccessSettings
 
+from .api.deps import ApiDeps
+from .api.errors import ApiError
+from .ports import VerifiedIdentity
 from .runtime import Deps
 
 
@@ -115,6 +118,7 @@ class World:
     admin: FakeAdmin = field(default_factory=FakeAdmin)
     published: int | None = None
     session: str = "sess-1"
+    api: ApiDeps | None = None
 
     def deps(self) -> Deps:
         def load() -> AccessSettings:
@@ -127,4 +131,80 @@ class World:
             build_admin=lambda _s: self.admin,  # type: ignore[arg-type]
             session_id=lambda: self.session,
             published_generation=lambda _s: self.published,
+            api=self.api,
         )
+
+
+@dataclass
+class FakeVerifier:
+    """``TokenVerifier``: ``identities`` maps a JWT to its identity; anything else is 401 ``jwt_invalid``;
+    ``admin=True`` with a portal identity is 403 ``admin_required``; ``error`` (if set) is raised first."""
+
+    identities: dict[str, VerifiedIdentity] = field(default_factory=dict[str, VerifiedIdentity])
+    error: ApiError | None = None
+    calls: list[tuple[str, bool]] = field(default_factory=list[tuple[str, bool]])
+
+    def verify(self, jwt: str, *, admin: bool) -> VerifiedIdentity:
+        self.calls.append((jwt, admin))
+        if self.error is not None:
+            raise self.error
+        identity = self.identities.get(jwt)
+        if identity is None:
+            raise ApiError(401, "jwt_invalid", "invalid token")
+        if admin and identity.aud_kind != "admin":
+            raise ApiError(403, "admin_required", "admin access required")
+        return identity
+
+
+@dataclass
+class FakeSecrets:
+    """``SecretReader`` over a dict (never the real secret source)."""
+
+    values: dict[str, str] = field(default_factory=dict[str, str])
+
+    def get(self, name: str) -> str | None:
+        return self.values.get(name)
+
+
+@dataclass
+class FakeKeyFetcher:
+    """``KeyFetcher``: ``bodies`` by URL; a missing URL raises ``OSError``; ``calls`` records each fetch."""
+
+    bodies: dict[str, bytes] = field(default_factory=dict[str, bytes])
+    calls: list[str] = field(default_factory=list[str])
+
+    def fetch(self, url: str) -> bytes:
+        self.calls.append(url)
+        if url not in self.bodies:
+            raise OSError(f"unreachable: {url}")
+        return self.bodies[url]
+
+
+@dataclass
+class FakeClock:
+    """``Clock`` at ``t`` seconds; ``advance`` moves it forward."""
+
+    t: float = 1_800_000_000.0
+
+    def now(self) -> float:
+        return self.t
+
+    def advance(self, seconds: float) -> None:
+        self.t += seconds
+
+
+def fake_api_deps(
+    *,
+    verifier: FakeVerifier | None = None,
+    secrets: FakeSecrets | None = None,
+    clock: FakeClock | None = None,
+) -> ApiDeps:
+    """``ApiDeps`` over fakes; the API settings file is missing (None) unless a test replaces the loader."""
+    chosen = verifier or FakeVerifier()
+    return ApiDeps(
+        load_api_settings=lambda: None,
+        build_verifier=lambda _s: chosen,
+        secrets=secrets or FakeSecrets(),
+        keys=FakeKeyFetcher(),
+        clock=clock or FakeClock(),
+    )
