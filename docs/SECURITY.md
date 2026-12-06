@@ -19,6 +19,24 @@
 - **Agents.** Plugin tools are opt-in per profile, re-checked on every call; writes need a reason, default to dry run
   and are audited as the agent. Approval policy lives in Hermes.
 
+## HTTP API threat model (`/access/v1`)
+
+See [api.md](api.md). Hermes puts no authentication in front of the plugin's routes, so each handler checks:
+
+- **Two credentials on every route but `health`:** the portal token (`Authorization: Bearer`, compared as SHA-256
+  digests in constant time; read from the Hermes secret source, never a file; absent = 503, never open) and the
+  user's Cloudflare Access JWT (signature, `iss`, `aud`, expiry; identity = its email). A stolen token alone, or a
+  user JWT alone, is not enough.
+- **Admin AUD:** `admin/...` needs the admin application's AUD in the JWT, so a portal-only user cannot reach it even
+  with the token. `me/entra-groups` changes only the caller.
+- **Narrow writes:** only the listed ops are exposed (else `op_not_allowed`); changes need a reason and the current
+  generation, are validated, audited as actor web, and obey ownership: the API never breaks glass.
+- **Abuse limits:** body cap, per-user and failed-authentication rate limits (in memory), no detail in 500s, no
+  secrets in errors or logs.
+- **No CORS headers:** only the portal's backend calls it, never a browser. Keep the listener off the public internet;
+  Cloudflare Access and the token are the gate, not the network.
+- **Disabled users** are excluded from the snapshot and refused by `me` (403).
+
 Not covered: a user with write access to the store or snapshot file can change decisions; protect them with file
 permissions. The library does not authenticate users: the app must verify the identity token first.
 
