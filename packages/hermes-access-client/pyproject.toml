@@ -1,6 +1,6 @@
 [project]
 name = "hermes-access-client"
-version = "0.1.7" # x-release-please-version
+version = "0.1.8" # x-release-please-version
 description = "Read-only client for hermes-access: fast in-process RBAC/ABAC decisions for Hermes apps."
 readme = "README.md"
 license = "MIT"

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.8](https://github.com/ejlevin1/hermes-access/compare/v0.1.7...v0.1.8) (2026-12-07)
+
+
+### Features
+
+* **portal:** Log out link in the app bar from GET /api/me/session ([a8880d4](https://github.com/ejlevin1/hermes-access/commit/a8880d4df24111c87ece6c0dfdba915367ac1941))
+
 ## [0.1.7](https://github.com/ejlevin1/hermes-access/compare/v0.1.6...v0.1.7) (2026-12-06)
 
 
