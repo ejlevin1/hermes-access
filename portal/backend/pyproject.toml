@@ -1,12 +1,12 @@
 [project]
 name = "hermes-access-portal"
-version = "0.1.7" # x-release-please-version
+version = "0.1.8" # x-release-please-version
 description = "The hermes-access portal: a FastAPI BFF in front of the plugin's /access/v1 API."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
 dependencies = [
-  "hermes-access-client==0.1.7", # x-release-please-version
+  "hermes-access-client==0.1.8", # x-release-please-version
   "fastapi>=0.115",
   "uvicorn[standard]>=0.30",
   "httpx>=0.27",
