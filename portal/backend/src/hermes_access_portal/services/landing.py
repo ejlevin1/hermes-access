@@ -11,7 +11,7 @@ from pydantic import ValidationError
 
 from hermes_access_portal.domain.errors import GatewayUnreachableError
 from hermes_access_portal.domain.records import CachedLinks, GatewayReply
-from hermes_access_portal.domain.wire import PortalAppsResponse
+from hermes_access_portal.domain.wire import PortalAppsResponse, PortalSessionInfo
 from hermes_access_portal.ports import ClockPort, GatewayPort, LinksCachePort
 from hermes_access_portal.services.replies import jwt_invalid_reply, not_configured_reply, unreachable_reply
 from hermes_access_portal.services.sync import SyncService
@@ -24,7 +24,7 @@ SERVER_ERROR = 500
 class LandingService:
     """The caller's own view; ``my_apps`` falls back to the last-good cache with ``stale: true``."""
 
-    def __init__(
+    def __init__(  # noqa: PLR0913 - keyword-only ports plus two flags
         self,
         *,
         gateway: GatewayPort,
@@ -32,12 +32,14 @@ class LandingService:
         sync: SyncService,
         clock: ClockPort,
         configured: bool = True,
+        logout_url: str = "",
     ) -> None:
         self._gateway = gateway
         self._cache = cache
         self._sync = sync
         self._clock = clock
         self._configured = configured
+        self._logout_url = logout_url
         self._tasks: set[asyncio.Task[None]] = set()
 
     async def drain(self) -> None:
@@ -78,6 +80,13 @@ class LandingService:
         task = asyncio.create_task(self._sync.self_sync(me.email, jwt))
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
+
+    async def session(self, jwt: str | None) -> GatewayReply:
+        """``GET /api/me/session``: 401 unless the JWT verifies locally, else the sign-out link."""
+        if jwt is None or await self._sync.verify(jwt) is None:
+            return jwt_invalid_reply()
+        body = PortalSessionInfo(logout_url=self._logout_url)
+        return GatewayReply(status=200, body=body.model_dump_json().encode())
 
     async def my_apps(self, jwt: str | None) -> GatewayReply:
         """``GET me/apps`` as a ``PortalAppsResponse`` (cached + ``stale: true`` when the gateway is down)."""

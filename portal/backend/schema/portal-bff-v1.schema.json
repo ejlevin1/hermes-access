@@ -154,6 +154,19 @@
       "title": "PortalHealth",
       "type": "object"
     },
+    "PortalSessionInfo": {
+      "additionalProperties": false,
+      "description": "``GET /api/me/session``: where the \"Log out\" link points (``\"\"`` = show no link).",
+      "properties": {
+        "logout_url": {
+          "default": "",
+          "title": "Logout Url",
+          "type": "string"
+        }
+      },
+      "title": "PortalSessionInfo",
+      "type": "object"
+    },
     "PortalSyncRequest": {
       "additionalProperties": false,
       "description": "``POST /admin/api/sync/entra``: the users to sync (empty = every non-disabled user).",

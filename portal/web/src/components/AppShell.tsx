@@ -1,4 +1,4 @@
-// AppShell -- the frame of every page: slim app bar ("Hermes", the caller's email from /api/me, display menu);
+// AppShell -- the frame of every page: slim app bar ("Hermes", the caller's email from /api/me, "Log out" link from /api/me/session, display menu);
 // under /admin/* also the left nav (a drawer below 900 px) with a link back to "/". /api/me auth/disabled errors
 // replace the page with the matching full-page state; a gateway outage shows the banner above the page.
 import ArrowBack from "@mui/icons-material/ArrowBack";
@@ -24,6 +24,7 @@ import {
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { NavLink, Outlet, Link as RouterLink } from "react-router";
 import type { MeResponse } from "../api/generated/access";
+import type { PortalSessionInfo } from "../api/generated/portal";
 import { useResource } from "../api/hooks";
 import { Page } from "../hermes/HxLayout";
 import { HX_OPTIONS, setPref, useHxPrefs } from "../hermes/prefs";
@@ -47,6 +48,8 @@ export function AppShell({
   children?: ReactNode;
 }) {
   const me = useResource<MeResponse>("/api/me");
+  const session = useResource<PortalSessionInfo>("/api/me/session");
+  const logoutUrl = session.data?.logout_url ?? "";
   const [drawer, setDrawer] = useState(false);
   const admin = variant === "admin";
   const fullPage = me.error && (me.error.kind === "auth" || me.error.kind === "disabled") ? me.error : null;
@@ -100,6 +103,21 @@ export function AppShell({
               >
                 {me.data.email}
               </Typography>
+            )}
+            {logoutUrl && (
+              <Link
+                href={logoutUrl}
+                variant="body2"
+                color="inherit"
+                sx={(t) => ({
+                  flex: "none",
+                  whiteSpace: "nowrap",
+                  px: `${String(t.hx.d.space["2xs"])}px`,
+                  [t.hx.coarse]: { minHeight: t.hx.touch, display: "inline-flex", alignItems: "center" },
+                })}
+              >
+                Log out
+              </Link>
             )}
             <DisplayMenu />
           </Toolbar>

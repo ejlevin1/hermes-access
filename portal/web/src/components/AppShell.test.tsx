@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeMeResponse } from "../test/fixtures";
 import { mockApi, reply } from "../test/mockApi";
 import { renderWithProviders } from "../test/render";
@@ -118,6 +118,64 @@ describe("AppShell", () => {
     expect(await screen.findByText("page body alice@example.com")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(api.callsTo("GET /api/me")).toHaveLength(2);
+  });
+
+  describe("Log out link", () => {
+    const LOGOUT = "https://team.example.com/cdn-cgi/access/logout";
+    const withSession = (url: string) => ({
+      "GET /api/me": makeMeResponse(),
+      "GET /api/me/session": { logout_url: url },
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+    const shell = (variant: "landing" | "admin" = "landing") => (
+      <AppShell variant={variant}>
+        <Body />
+      </AppShell>
+    );
+
+    it("shows in the app bar with the exact href, plain navigation, on landing and admin", async () => {
+      mockApi(withSession(LOGOUT));
+      const first = renderWithProviders(shell());
+      const link = await within(screen.getByRole("banner")).findByRole("link", { name: "Log out" });
+      expect(link).toHaveAttribute("href", LOGOUT);
+      first.unmount();
+      mockApi(withSession(LOGOUT));
+      renderWithProviders(shell("admin"), { path: "/admin/users" });
+      expect(
+        await within(screen.getByRole("banner")).findByRole("link", { name: "Log out" }),
+      ).toHaveAttribute("href", LOGOUT);
+    });
+
+    it("is absent when logout_url is empty or the lookup fails", async () => {
+      mockApi(withSession(""));
+      const first = renderWithProviders(shell());
+      await screen.findByText("alice@example.com");
+      expect(screen.queryByRole("link", { name: "Log out" })).not.toBeInTheDocument();
+      first.unmount();
+      mockApi({ "GET /api/me": makeMeResponse() });
+      renderWithProviders(shell());
+      await screen.findByText("alice@example.com");
+      expect(screen.queryByRole("link", { name: "Log out" })).not.toBeInTheDocument();
+    });
+
+    it("stays visible at a 390 px viewport", async () => {
+      vi.stubGlobal("innerWidth", 390);
+      mockApi(withSession(LOGOUT));
+      renderWithProviders(shell("admin"), { path: "/admin/users" });
+      expect(await screen.findByRole("link", { name: "Log out" })).toBeVisible();
+    });
+
+    it("is reachable with the keyboard", async () => {
+      mockApi(withSession(LOGOUT));
+      const { user } = renderWithProviders(shell());
+      const link = await screen.findByRole("link", { name: "Log out" });
+      await user.tab();
+      expect(screen.getByRole("link", { name: "Hermes" })).toHaveFocus();
+      await user.tab();
+      expect(link).toHaveFocus();
+    });
   });
 
   it("display menu sets the theme and density with the keyboard", async () => {

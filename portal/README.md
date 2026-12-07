@@ -22,6 +22,8 @@ a FastAPI backend-for-frontend (BFF) that also serves the built React UI. The BF
 export HERMES_ACCESS_GATEWAY_URL=http://127.0.0.1:8642 HERMES_ACCESS_PORTAL_TOKEN=<token>
 export CF_ACCESS_TEAM_DOMAIN=https://team.example.com CF_ACCESS_PORTAL_AUD=<aud> CF_ACCESS_ADMIN_AUD=<aud>
 uv run python -m hermes_access_portal
+# optional: CF_ACCESS_LOGOUT_URL=https://... overrides the "Log out" link (default <team domain>/cdn-cgi/access/logout;
+# non-https values are ignored with a startup warning)
 
 # UI dev server (Vite)
 npm --prefix portal/web run dev
