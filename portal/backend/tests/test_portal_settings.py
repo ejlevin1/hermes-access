@@ -112,3 +112,24 @@ def test_portal_settings_repr_hides_secrets() -> None:
     assert TOKEN not in text
     assert SECRET not in text
     assert "gateway.example.com" in text
+
+
+def test_portal_settings_logout_url_defaults_from_the_team_domain() -> None:
+    assert settings_from_env(FULL_ENV).logout_url == "https://team.example.com/cdn-cgi/access/logout"
+    bare = settings_from_env({"CF_ACCESS_TEAM_DOMAIN": "team.example.com/"})
+    assert bare.logout_url == "https://team.example.com/cdn-cgi/access/logout"
+
+
+def test_portal_settings_logout_override_needs_https() -> None:
+    good = settings_from_env(FULL_ENV | {"CF_ACCESS_LOGOUT_URL": "https://sso.example.com/bye"})
+    bad = settings_from_env(FULL_ENV | {"CF_ACCESS_LOGOUT_URL": "http://sso.example.com/bye"})
+
+    assert good.logout_url == "https://sso.example.com/bye"
+    assert not good.logout_override_ignored
+    assert bad.logout_override_ignored
+    assert bad.logout_url == "https://team.example.com/cdn-cgi/access/logout"
+
+
+def test_portal_settings_logout_url_is_empty_when_unconfigured() -> None:
+    assert settings_from_env({}).logout_url == ""
+    assert settings_from_env({"CF_ACCESS_LOGOUT_URL": "ftp://x"}).logout_url == ""

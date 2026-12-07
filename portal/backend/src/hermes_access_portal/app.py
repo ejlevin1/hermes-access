@@ -63,8 +63,15 @@ def create_app(  # noqa: PLR0913 - the composition root takes every port by keyw
         graph_configured=settings.graph_configured,
     )
     landing = LandingService(
-        gateway=gateway, cache=cache, sync=sync, clock=clock, configured=settings.gateway_configured
+        gateway=gateway,
+        cache=cache,
+        sync=sync,
+        clock=clock,
+        configured=settings.gateway_configured,
+        logout_url=settings.logout_url,
     )
+    if settings.logout_override_ignored:
+        logger.warning("CF_ACCESS_LOGOUT_URL ignored: it must start with https://")
     scheduler = SyncScheduler(sync=sync, clock=clock, interval_seconds=settings.sync_interval_seconds)
 
     @asynccontextmanager

@@ -33,6 +33,14 @@ class PortalAppsResponse(BaseModel):
     cached_at: datetime | None = None
 
 
+class PortalSessionInfo(BaseModel):
+    """``GET /api/me/session``: where the "Log out" link points (``""`` = show no link)."""
+
+    model_config = API_STRICT
+
+    logout_url: str = ""
+
+
 class PortalSyncRequest(BaseModel):
     """``POST /admin/api/sync/entra``: the users to sync (empty = every non-disabled user)."""
 
@@ -105,6 +113,7 @@ class PortalErrorBody(BaseModel):
 
 PORTAL_WIRE_MODELS: Final[tuple[type[BaseModel], ...]] = (
     PortalAppsResponse,
+    PortalSessionInfo,
     PortalSyncRequest,
     PortalSyncResult,
     PortalSyncStatus,

@@ -34,6 +34,7 @@ browser -> Cloudflare Access (app "portal" on /, app "admin" on /admin) -> nginx
 | BFF route | Plugin route | Notes |
 |---|---|---|
 | `GET /api/me` | `GET me` | provisions the user on first visit, then a background Entra self-sync |
+| `GET /api/me/session` | - (BFF) | `PortalSessionInfo {logout_url}`; needs a verifying portal JWT (401 otherwise) |
 | `GET /api/me/apps` | `GET me/apps` | `PortalAppsResponse`; last-good cache, `stale: true` when the gateway is down |
 | `GET /admin/api/users`, `users/{email}`, `roles`, `groups`, `policies`, `apps`, `links`, `default-roles` | `GET admin/...` | passthrough |
 | `GET /admin/api/audit?since&who&limit` | `GET admin/audit` | passthrough |
@@ -74,6 +75,7 @@ file inside the checkout. A missing required value never crashes the BFF and no 
 | `HERMES_ACCESS_GATEWAY_URL` | yes | - | Hermes gateway base URL; missing -> `503 not_configured`, `/healthz` `unconfigured` |
 | `HERMES_ACCESS_PORTAL_TOKEN` | yes | - | bearer token the plugin expects (secret) |
 | `CF_ACCESS_TEAM_DOMAIN` | yes | - | Access team URL, e.g. `https://team.example.com` (JWT keys) |
+| `CF_ACCESS_LOGOUT_URL` | no | `<team domain>/cdn-cgi/access/logout` | target of the app bar "Log out" link (`GET /api/me/session`); used only if it starts with `https://` (else ignored with a startup warning); no team domain and no valid override -> no link |
 | `CF_ACCESS_PORTAL_AUD` | yes | - | audience of the portal app |
 | `CF_ACCESS_ADMIN_AUD` | yes | - | audience of the admin app |
 | `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET` | no | - | Graph app credentials; any missing -> Entra sync disabled (secret) |
