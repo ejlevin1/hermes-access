@@ -36,6 +36,7 @@ class Settings:
     gateway_url: str | None = None
     portal_token: str | None = field(default=None, repr=False)
     cf_team_domain: str | None = None
+    cf_logout_url: str | None = None
     cf_portal_aud: str | None = None
     cf_admin_aud: str | None = None
     entra_tenant_id: str | None = None
@@ -55,6 +56,7 @@ class Settings:
             gateway_url=_text(env, "HERMES_ACCESS_GATEWAY_URL"),
             portal_token=_text(env, "HERMES_ACCESS_PORTAL_TOKEN"),
             cf_team_domain=_text(env, "CF_ACCESS_TEAM_DOMAIN"),
+            cf_logout_url=_text(env, "CF_ACCESS_LOGOUT_URL"),
             cf_portal_aud=_text(env, "CF_ACCESS_PORTAL_AUD"),
             cf_admin_aud=_text(env, "CF_ACCESS_ADMIN_AUD"),
             entra_tenant_id=_text(env, "ENTRA_TENANT_ID"),
@@ -67,6 +69,22 @@ class Settings:
             login_base_url=_text(env, "PORTAL_LOGIN_BASE_URL") or DEFAULT_LOGIN_BASE_URL,
             log_level=(_text(env, "PORTAL_LOG_LEVEL") or DEFAULT_LOG_LEVEL).upper(),
         )
+
+    @property
+    def logout_override_ignored(self) -> bool:
+        """``CF_ACCESS_LOGOUT_URL`` is set but not ``https://`` (ignored; the app warns at startup)."""
+        return self.cf_logout_url is not None and not self.cf_logout_url.startswith("https://")
+
+    @property
+    def logout_url(self) -> str:
+        """The Cloudflare Access sign-out link: a valid override, else the team domain's, else ``""``."""
+        if self.cf_logout_url is not None and not self.logout_override_ignored:
+            return self.cf_logout_url
+        if self.cf_team_domain is None:
+            return ""
+        team = self.cf_team_domain.rstrip("/")
+        base = team if team.startswith(("https://", "http://")) else f"https://{team}"
+        return f"{base}/cdn-cgi/access/logout"
 
     @property
     def gateway_configured(self) -> bool:

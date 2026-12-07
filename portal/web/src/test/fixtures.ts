@@ -63,6 +63,7 @@ import type {
   PortalErrorBody,
   PortalErrorDetail,
   PortalHealth,
+  PortalSessionInfo,
   PortalSyncRequest,
   PortalSyncResult,
   PortalSyncStatus,
@@ -428,6 +429,10 @@ export const makePortalErrorDetail = (o: Over<PortalErrorDetail> = {}): PortalEr
 });
 export const makePortalErrorBody = (o: Over<PortalErrorDetail> = {}): PortalErrorBody => ({
   error: makePortalErrorDetail(o),
+});
+export const makePortalSessionInfo = (o: Over<PortalSessionInfo> = {}): PortalSessionInfo => ({
+  logout_url: "https://team.example.com/cdn-cgi/access/logout",
+  ...o,
 });
 export const makePortalHealth = (o: Over<PortalHealth> = {}): PortalHealth => ({
   status: "ok",

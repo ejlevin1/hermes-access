@@ -1,4 +1,4 @@
-"""``/api/me`` and ``/api/me/apps``: the caller's own view."""
+"""``/api/me``, ``/api/me/apps`` and ``/api/me/session``: the caller's own view."""
 
 from __future__ import annotations
 
@@ -18,3 +18,7 @@ def add_me_routes(router: APIRouter, landing: LandingService) -> None:
     @router.get("/api/me/apps")
     async def get_my_apps(request: Request) -> Response:  # pyright: ignore[reportUnusedFunction]
         return reply_response(await landing.my_apps(jwt_of(request)))
+
+    @router.get("/api/me/session")
+    async def get_session(request: Request) -> Response:  # pyright: ignore[reportUnusedFunction]
+        return reply_response(await landing.session(jwt_of(request)))

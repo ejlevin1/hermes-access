@@ -9,6 +9,7 @@ from hermes_access_portal.domain.wire_schema import SCHEMA_FILE_NAME, render_bff
 SCHEMA_PATH = Path(__file__).resolve().parents[1] / "schema" / SCHEMA_FILE_NAME
 WIRE_NAMES = {
     "PortalAppsResponse",
+    "PortalSessionInfo",
     "PortalSyncRequest",
     "PortalSyncResult",
     "PortalSyncStatus",
