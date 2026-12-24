@@ -1,0 +1,42 @@
+# devx build configuration for this repo (schema 2). The checks devx runs are the step files in .devx/steps:
+# `unit` runs at every gate, with `lint` as its precheck; `diagnose-code` runs when a step fails.
+schemaVersion: 2
+kind: RepoConfig
+policy:
+  # Everything runs in this repo's devcontainer (.devcontainer/Dockerfile, target `suite`): the host needs no Python.
+  environments:
+    container:
+      devcontainer: .devcontainer/devcontainer.json
+    # Every step kind that can run in a container asks for it explicitly, so nothing falls back to the host. An
+    # explicit `container` is not limited by the server's container_step_kinds or container_machines lists: a step
+    # waits for a machine with a container runtime instead.
+    default:
+      lane.session: container
+      lane.check: container
+      review: container
+      diagnosis: container
+      merge: container
+      absorb: container
+      gate: container
+  # devx pushes reviewed, gated work straight to main (fast-forward).
+  landing:
+    merge_mode: direct
+    direct: { require_unprotected: true }
+  # release-please owns versions, tags and CHANGELOG.md (docs/RELEASING.md): devx never releases.
+  release:
+    mode: none
+  # The gate definitions, the environment and the release state: a devx change edits these only when its plan
+  # allows it.
+  content:
+    protected_paths:
+      - ".devx/**"
+      - ".devcontainer/**"
+      - ".github/**"
+      - "lefthook.yml"
+      - "repo-patterns.yaml"
+      - ".public-check-allow"
+      - "uv.lock"
+      - "tools/uv.lock"
+      - "CHANGELOG.md"
+      - ".release-please-manifest.json"
+      - "release-please-config.json"

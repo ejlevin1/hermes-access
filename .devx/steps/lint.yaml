@@ -1,0 +1,16 @@
+schemaVersion: 1
+kind: Step
+name: lint
+description: the CI lint steps (ruff format and check, basedpyright, import-linter, pylint) and the public check
+# Tools come from the image's baked venv (on PATH), so nothing is synced or downloaded; ./hacdev runs offline from
+# its own baked venv. pylint's jobs follow the step's CPU reservation.
+run: >-
+  ruff format --check .
+  && ruff check .
+  && basedpyright
+  && lint-imports
+  && pylint -j "${DEVX_STEP_CPU:-2}" --disable=all --enable=duplicate-code,too-many-lines packages plugin
+  && UV_PROJECT_ENVIRONMENT="$HAC_TOOLS_VENV" UV_OFFLINE=1 ./hacdev public-check --all
+deterministic: true
+timeout: 20m
+resources: { cpu: 2, memory: 4Gi }
