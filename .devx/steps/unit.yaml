@@ -1,0 +1,16 @@
+schemaVersion: 1
+kind: Step
+name: unit
+description: the CI test step (pytest, perf tests excluded) and the repo tooling tests
+# Serial: the dev deps carry no pytest-xdist. UV_OFFLINE lets the compat tests install the published client from the
+# image's baked uv cache. pytest writes JUnit to the worktree's reports/junit.xml (gitignored), where devx reads the
+# report whatever the outcome; a stale one is removed first, and the test exit code decides.
+run: >-
+  rc=0; rm -f reports/junit.xml;
+  UV_OFFLINE=1 pytest -q -m "not perf" --junitxml=reports/junit.xml || rc=$?;
+  [ "$rc" -eq 0 ]
+  && UV_PROJECT_ENVIRONMENT="$HAC_TOOLS_VENV" UV_OFFLINE=1 uv run --project tools pytest -q tools/tests
+prechecks: [lint]
+report: reports/junit.xml
+timeout: 30m
+resources: { cpu: 2, memory: 4Gi }

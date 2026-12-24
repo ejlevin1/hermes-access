@@ -1,0 +1,15 @@
+{
+  "name": "hermes-access",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": "..",
+    "target": "suite"
+  },
+  "workspaceFolder": "/workspaces/hermes-access",
+  "remoteUser": "dev",
+  "containerUser": "dev",
+  "hostRequirements": {
+    "cpus": 2,
+    "memory": "4gb"
+  }
+}

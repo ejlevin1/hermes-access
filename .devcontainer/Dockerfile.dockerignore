@@ -1,0 +1,11 @@
+# The image's build context is the repo root; only the uv manifests, locks and package READMEs reach it.
+*
+!pyproject.toml
+!uv.lock
+!packages/*/pyproject.toml
+!packages/*/README.md
+!plugin/pyproject.toml
+!portal/backend/pyproject.toml
+!portal/backend/README.md
+!tools/pyproject.toml
+!tools/uv.lock
