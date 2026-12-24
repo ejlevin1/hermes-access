@@ -60,7 +60,7 @@ USER dev
 # Bake the locked dependencies: only the manifests and READMEs are copied, with stub packages, so this layer is
 # rebuilt only when a manifest or a lock changes. The workspace members install editable at their worktree paths
 # (/workspaces/hermes-access/...), where the bind-mounted worktree supplies the real sources at run time. A new
-# workspace member needs its own lines here and in Dockerfile.dockerignore. The published 0.1.1 client the compat
+# workspace member needs its own COPY line here. The published 0.1.1 client the compat
 # tests install is cached as well. The devcontainer CLI remaps dev's uid to the host user's
 # (updateRemoteUserUID), so the baked venvs and cache are made writable by any uid, in the same layer.
 WORKDIR /workspaces/hermes-access
