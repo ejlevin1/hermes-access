@@ -1,4 +1,4 @@
-# Build context = the repo root (portal/Dockerfile); keep it small and free of local state.
+# Build context = the repo root (portal/Dockerfile, .devcontainer/Dockerfile); keep it small and free of local state.
 .git
 .github
 .venv
@@ -13,6 +13,9 @@
 **/.basedpyright
 docs
 tools
+# .devcontainer/Dockerfile bakes the tools venv from its manifests
+!tools/pyproject.toml
+!tools/uv.lock
 .env
 **/.env
 **/*.env
