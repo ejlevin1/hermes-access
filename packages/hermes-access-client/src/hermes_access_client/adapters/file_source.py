@@ -1,14 +1,18 @@
 """``FileSnapshotSource``: reads the published snapshot file, reloading only when it changed.
 
-``current()`` does one ``os.stat`` per call and re-reads only when (mtime_ns, inode, size) changed. A corrupt,
+``current()`` does one ``os.stat`` per call and re-reads only when (mtime_ns, inode, size) changed. A
+same-size in-place rewrite within one mtime tick leaves that key unchanged, so while the mtime is within
+``_RECENT_NS`` of the last read the content hash is compared too (settled files stay at one stat). A corrupt,
 newer-version or vanished file keeps the last good snapshot (``health().last_error`` says why; each distinct
 error is logged once); a file that was never valid yields ``None`` (the client denies everything).
 """
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import os
+import time
 from pathlib import Path
 
 from hermes_access_client.domain.decision import Health
@@ -21,6 +25,7 @@ log = logging.getLogger(__name__)
 SOURCE_KIND = "file"
 
 _StatKey = tuple[int, int, int]
+_RECENT_NS = 2_000_000_000  # covers coarse filesystem timestamp granularity
 
 
 class FileSnapshotSource:
@@ -31,6 +36,8 @@ class FileSnapshotSource:
         self._clock = clock
         self._loaded: LoadedSnapshot | None = None
         self._seen: _StatKey | None = None
+        self._digest: bytes | None = None
+        self._read_at_ns = 0
         self._last_error: str | None = None
         self._logged: str | None = None
 
@@ -46,7 +53,18 @@ class FileSnapshotSource:
         if key != self._seen:
             self._seen = key
             self._reload()
+        elif self._read_at_ns - info.st_mtime_ns < _RECENT_NS:
+            self._recheck_content()
         return self._loaded
+
+    def _recheck_content(self) -> None:
+        """Same stat key but mtime near the last read: a same-tick rewrite is possible, so compare content."""
+        try:
+            data = self._path.read_bytes()
+        except OSError:
+            return  # the next stat reports the vanished file
+        if hashlib.sha256(data).digest() != self._digest:
+            self._reload(data)
 
     def health(self) -> Health:
         """Generation, age since publish, last reload error, ``file``."""
@@ -61,9 +79,13 @@ class FileSnapshotSource:
             source_kind=SOURCE_KIND,
         )
 
-    def _reload(self) -> None:
+    def _reload(self, data: bytes | None = None) -> None:
+        self._read_at_ns = time.time_ns()
         try:
-            snapshot = parse_snapshot_json(self._path.read_bytes())
+            if data is None:
+                data = self._path.read_bytes()
+            self._digest = hashlib.sha256(data).digest()
+            snapshot = parse_snapshot_json(data)
         except (OSError, SnapshotError) as exc:
             self._fail(str(exc))
             return
