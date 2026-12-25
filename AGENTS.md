@@ -4,9 +4,8 @@ This repository is PUBLIC.
 
 1. **No secrets, no machine details.** Write paths as `~/...` or `<home>/...`, never an absolute home path. Hosts
    are `example.com`. No hostnames, private IPs, real emails (use `*@example.com`) or install hashes. Redact
-   captured evidence (command output, tracebacks) before committing. Until `./hacdev public-check` exists, run the
-   maintainer's public-check script on staged files before every commit; afterwards run
-   `./hacdev public-check --staged`.
+   captured evidence (command output, tracebacks) before committing. Run `./hacdev public-check --staged` before
+   every commit (the lefthook pre-commit hook runs it).
 2. **Generic examples only:** profiles `assistant`, `household`, `guest-helper`; boards `main`, `ops`; users
    `alice@example.com`, `bob@example.com`.
 3. **Scripts: Python (uv + Typer) behind thin entrypoints; see repo-patterns.yaml and the repo-patterns skill.**
