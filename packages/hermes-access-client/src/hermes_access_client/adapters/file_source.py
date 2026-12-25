@@ -65,6 +65,8 @@ class FileSnapshotSource:
             return  # the next stat reports the vanished file
         if hashlib.sha256(data).digest() != self._digest:
             self._reload(data)
+        else:
+            self._read_at_ns = time.time_ns()  # advance so the recheck ends once the mtime is old enough
 
     def health(self) -> Health:
         """Generation, age since publish, last reload error, ``file``."""
