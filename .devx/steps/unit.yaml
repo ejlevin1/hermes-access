@@ -11,6 +11,6 @@ run: >-
   [ "$rc" -eq 0 ]
   && UV_PROJECT_ENVIRONMENT="$HAC_TOOLS_VENV" UV_OFFLINE=1 uv run --project tools pytest -q tools/tests
 prechecks: [lint]
-report: reports/junit.xml
+report: [ { path: reports/junit.xml, format: junit }, { source: stdout, format: pytest } ]
 timeout: 30m
 resources: { cpu: 2, memory: 4Gi }
