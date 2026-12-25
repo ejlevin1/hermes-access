@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from pathlib import Path
 
 import pytest
@@ -54,6 +55,7 @@ def test_unchanged_file_is_not_parsed_again(
     path: Path, source: FileSnapshotSource, snapshot: Snapshot, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _write(path, snapshot)
+    os.utime(path, ns=(1, 1))  # settled long ago: no same-tick rewrite is possible
     first = source.current()
 
     def fail(_self: Path) -> bytes:
@@ -94,6 +96,20 @@ def test_newer_version_keeps_last_good(path: Path, source: FileSnapshotSource, s
     _write(path, snapshot)
     source.current()
     path.write_text(snapshot.model_dump_json().replace('"v":1', '"v":2'))
+    loaded = source.current()
+    assert loaded is not None
+    assert loaded.snapshot.generation == 1
+    assert "newer" in (source.health().last_error or "")
+
+
+def test_same_size_rewrite_with_pinned_mtime_is_detected(
+    path: Path, source: FileSnapshotSource, snapshot: Snapshot
+) -> None:
+    _write(path, snapshot)
+    stamp = path.stat().st_mtime_ns
+    source.current()
+    path.write_text(snapshot.model_dump_json().replace('"v":1', '"v":2'))
+    os.utime(path, ns=(stamp, stamp))  # same mtime, inode and size as the first load
     loaded = source.current()
     assert loaded is not None
     assert loaded.snapshot.generation == 1
