@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.1.9](https://github.com/ejlevin1/hermes-access/compare/v0.1.8...v0.1.9) (2026-12-26)
+
+
+### Bug Fixes
+
+* **bld_01a2ac0e-ae9a-71d4-bb53-4b7d5f2d1441:** w80a-hermes-access-mtime-18: FileSnapshotSource sees ([339d2a7](https://github.com/ejlevin1/hermes-access/commit/339d2a71dda8f4e54de4004eba3f4e69069dbacc)), closes [#18](https://github.com/ejlevin1/hermes-access/issues/18)
+* **client:** detect same-size in-place rewrite within one mtime tick ([d868863](https://github.com/ejlevin1/hermes-access/commit/d868863a0b7973bb219fd7d6b58e7d5dc3969f54)), closes [#18](https://github.com/ejlevin1/hermes-access/issues/18)
+* **client:** end the content recheck once the file's mtime is older than the window ([fe3e6f2](https://github.com/ejlevin1/hermes-access/commit/fe3e6f2a93ae5aa6447742e9c4aa16bc65b94857)), closes [#18](https://github.com/ejlevin1/hermes-access/issues/18)
+* **f1-change-detect:** current() also detects a same-size, same-inode rewrite within one mtime ([cad65d8](https://github.com/ejlevin1/hermes-access/commit/cad65d8c030fdc1c729050d6e19fc5527de22213)), closes [#18](https://github.com/ejlevin1/hermes-access/issues/18)
+
 ## [0.1.8](https://github.com/ejlevin1/hermes-access/compare/v0.1.7...v0.1.8) (2026-12-07)
 
 
