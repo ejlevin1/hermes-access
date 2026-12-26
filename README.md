@@ -76,6 +76,7 @@ Hermes action first, then the app's own (see [the spike](docs/spikes/cedar-names
 - [Config](docs/config.md): every setting, search order, path rules.
 - [CLI](docs/cli.md) and [plugin](docs/plugin.md) reference.
 - [Security model](docs/SECURITY.md) and how to report a vulnerability.
+- [Releasing](docs/RELEASING.md): how release-please cuts versions, tags and CHANGELOG.md.
 - Examples: [config](examples/hermes-access-control.example.yaml), [manifest](examples/manifests/example-app.json).
 - [Contributing](CONTRIBUTING.md) and the repo rules in [`AGENTS.md`](AGENTS.md).
 
