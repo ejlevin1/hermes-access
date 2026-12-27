@@ -2,7 +2,9 @@
 
 ``current()`` does one ``os.stat`` per call and re-reads only when (mtime_ns, inode, size) changed. A
 same-size in-place rewrite within one mtime tick leaves that key unchanged, so while the mtime is within
-``_RECENT_NS`` of the last read the content hash is compared too (settled files stay at one stat). A corrupt,
+``_RECENT_NS`` of the last read (read time from the injected clock) the content hash is compared too
+(settled files stay at one stat). An mtime ahead of the clock (skew) is rechecked only until the content was
+confirmed once at that stat key, so it cannot keep the file hashed on every call. A corrupt,
 newer-version or vanished file keeps the last good snapshot (``health().last_error`` says why; each distinct
 error is logged once); a file that was never valid yields ``None`` (the client denies everything).
 """
@@ -12,7 +14,6 @@ from __future__ import annotations
 import hashlib
 import logging
 import os
-import time
 from pathlib import Path
 
 from hermes_access_client.domain.decision import Health
@@ -38,6 +39,7 @@ class FileSnapshotSource:
         self._seen: _StatKey | None = None
         self._digest: bytes | None = None
         self._read_at_ns = 0
+        self._future_confirmed = False  # content confirmed once while the mtime was ahead of the clock
         self._last_error: str | None = None
         self._logged: str | None = None
 
@@ -53,11 +55,13 @@ class FileSnapshotSource:
         if key != self._seen:
             self._seen = key
             self._reload()
-        elif self._read_at_ns - info.st_mtime_ns < _RECENT_NS:
-            self._recheck_content()
+        else:
+            age = self._read_at_ns - info.st_mtime_ns
+            if age < _RECENT_NS and not (age < 0 and self._future_confirmed):
+                self._recheck_content(future=age < 0)
         return self._loaded
 
-    def _recheck_content(self) -> None:
+    def _recheck_content(self, *, future: bool) -> None:
         """Same stat key but mtime near the last read: a same-tick rewrite is possible, so compare content."""
         try:
             data = self._path.read_bytes()
@@ -66,7 +70,8 @@ class FileSnapshotSource:
         if hashlib.sha256(data).digest() != self._digest:
             self._reload(data)
         else:
-            self._read_at_ns = time.time_ns()  # advance so the recheck ends once the mtime is old enough
+            self._read_at_ns = self._now_ns()  # advance so the recheck ends once the mtime is old enough
+            self._future_confirmed = future
 
     def health(self) -> Health:
         """Generation, age since publish, last reload error, ``file``."""
@@ -81,8 +86,12 @@ class FileSnapshotSource:
             source_kind=SOURCE_KIND,
         )
 
+    def _now_ns(self) -> int:
+        return int(self._clock.now() * 1e9)
+
     def _reload(self, data: bytes | None = None) -> None:
-        self._read_at_ns = time.time_ns()
+        self._read_at_ns = self._now_ns()
+        self._future_confirmed = False
         try:
             if data is None:
                 data = self._path.read_bytes()
