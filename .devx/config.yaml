@@ -40,3 +40,12 @@ policy:
       - "CHANGELOG.md"
       - ".release-please-manifest.json"
       - "release-please-config.json"
+  # The unit step is the repo's tests: devx's run_tests tool runs it. A direct run is denied (RE2, matched against
+  # the simple command's argv joined by single spaces): the wrapper in any form, and a whole-suite pytest (only
+  # flags and plain words). pytest with a path, node id or -k stays allowed.
+  tests:
+    managed:
+      steps: [unit]
+      deny:
+        - '^(\w+=\S* )*((uv run( \S+)*? )?(\S*/)?python[0-9.]*( -\S+)* )?(\S*/)?devx_tests\.py( |$)'
+        - '^(\w+=\S* )*(uv run( \S+)*? )?((\S*/)?python[0-9.]* -m )?(\S*/)?pytest( (-[a-jl-zA-Z-]\S*|[A-Za-z_][^ /:.]*))*$'
