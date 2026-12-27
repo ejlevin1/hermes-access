@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 import os
-import time
 from pathlib import Path
 
 import pytest
@@ -28,8 +27,13 @@ def path(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
-def source(path: Path) -> FileSnapshotSource:
-    return FileSnapshotSource(path, clock=FakeClock(2_000_000_000.0))
+def clock() -> FakeClock:
+    return FakeClock(2_000_000_000.0)
+
+
+@pytest.fixture
+def source(path: Path, clock: FakeClock) -> FileSnapshotSource:
+    return FileSnapshotSource(path, clock=clock)
 
 
 def test_missing_at_start_is_none_with_health_error(source: FileSnapshotSource) -> None:
@@ -67,14 +71,17 @@ def test_unchanged_file_is_not_parsed_again(
 
 
 def test_fresh_publish_settles_to_one_stat(
-    path: Path, source: FileSnapshotSource, snapshot: Snapshot, monkeypatch: pytest.MonkeyPatch
+    path: Path,
+    source: FileSnapshotSource,
+    clock: FakeClock,
+    snapshot: Snapshot,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _write(path, snapshot)
     mtime = path.stat().st_mtime_ns
-    now = [mtime + 1]  # loaded right after the write
-    monkeypatch.setattr(time, "time_ns", lambda: now[0])
+    clock.advance(mtime / 1e9 - clock.now())  # loaded right after the write
     first = source.current()
-    now[0] = mtime + 3_000_000_000  # well past the recent window
+    clock.advance(mtime / 1e9 + 3 - clock.now())  # well past the recent window
     assert source.current() is first  # one last recheck, which advances the read time
     reads: list[Path] = []
     original = Path.read_bytes
@@ -127,16 +134,61 @@ def test_newer_version_keeps_last_good(path: Path, source: FileSnapshotSource, s
 
 
 def test_same_size_rewrite_with_pinned_mtime_is_detected(
-    path: Path, source: FileSnapshotSource, snapshot: Snapshot
+    path: Path, source: FileSnapshotSource, clock: FakeClock, snapshot: Snapshot
 ) -> None:
     _write(path, snapshot)
     stamp = path.stat().st_mtime_ns
+    clock.advance(stamp / 1e9 - clock.now())
     source.current()
     path.write_text(snapshot.model_dump_json().replace('"v":1', '"v":2'))
     os.utime(path, ns=(stamp, stamp))  # same mtime, inode and size as the first load
     loaded = source.current()
     assert loaded is not None
     assert loaded.snapshot.generation == 1
+    assert "newer" in (source.health().last_error or "")
+
+
+def _count_reads(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
+    reads: list[Path] = []
+    original = Path.read_bytes
+
+    def counting(self: Path) -> bytes:
+        reads.append(self)
+        return original(self)
+
+    monkeypatch.setattr(Path, "read_bytes", counting)
+    return reads
+
+
+def test_future_mtime_stops_rechecking_after_confirmation(
+    path: Path,
+    source: FileSnapshotSource,
+    clock: FakeClock,
+    snapshot: Snapshot,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _write(path, snapshot)
+    future = int(clock.now() * 1e9) + 3_600_000_000_000  # an hour ahead of the clock
+    os.utime(path, ns=(future, future))
+    first = source.current()
+    reads = _count_reads(monkeypatch)
+    assert source.current() is first  # one confirming recheck
+    assert len(reads) == 1
+    for _ in range(5):
+        assert source.current() is first
+    assert len(reads) == 1
+
+
+def test_future_mtime_rewrite_before_confirmation_is_detected(
+    path: Path, source: FileSnapshotSource, clock: FakeClock, snapshot: Snapshot
+) -> None:
+    _write(path, snapshot)
+    future = int(clock.now() * 1e9) + 3_600_000_000_000
+    os.utime(path, ns=(future, future))
+    source.current()
+    path.write_text(snapshot.model_dump_json().replace('"v":1', '"v":2'))
+    os.utime(path, ns=(future, future))  # same stat key, same size, new content
+    assert source.current() is not None
     assert "newer" in (source.health().last_error or "")
 
 
