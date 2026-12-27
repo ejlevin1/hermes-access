@@ -2,8 +2,9 @@
 """devx managed-test wrapper: one call per select mode, over both pytest runs (stdlib only).
 
 The repo's tests are two pytest runs: the root suite (workspace packages, plugin, portal backend) and the
-tooling suite under ``tools/`` (its own uv project). Modes: ``--all``, ``--ids KEY...``, ``--packages PATH...``,
-``--match RE``. Case keys ``<suite> > <name>`` come from devx (JUnit classnames or pytest node-id paths)
+tooling suite under ``tools/`` (its own uv project). Modes: ``--all``, ``--ids KEY...``,
+``--packages PATH...`` and ``--match RE``. Case keys ``<suite> > <name>`` come from devx (JUnit classnames
+or pytest node-id paths)
 and map to node ids of the run they belong to. ``DEVX_TEST_SKIP_IDS`` keys are deselected in their run. A run
 with nothing selected is not started; the exit code is the first non-zero run code.
 """
