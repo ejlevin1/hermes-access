@@ -1,7 +1,7 @@
 """``FileSnapshotSource``: reads the published snapshot file, reloading only when it changed.
 
-``current()`` does one ``os.stat`` per call and re-reads only when (mtime_ns, inode, size) changed. A same-size
-in-place rewrite within one mtime tick leaves that key unchanged, so while the file's mtime is within
+``current()`` does one ``os.stat`` per call and re-reads only when (mtime_ns, inode, size) changed. A
+same-size in-place rewrite within one mtime tick leaves that key unchanged, so while the file's mtime is within
 ``_RECENT_NS`` of the last read the content hash is compared too (settled files stay at one stat). A corrupt,
 newer-version or vanished file keeps the last good snapshot (``health().last_error`` says why; each distinct
 error is logged once); a file that was never valid yields ``None`` (the client denies everything).
