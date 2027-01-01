@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.1.9](https://github.com/ejlevin1/hermes-access/compare/v0.1.8...v0.1.9) (2027-01-01)
+
+
+### Features
+
+* **bld_01a2b70d-6ba9-7eb5-815a-7b5588100d10:** w103d: hermes-access opts into devx managed tests ([c695a94](https://github.com/ejlevin1/hermes-access/commit/c695a94d111cc1e809540a8981e0ad6b57579a04)), closes [#22](https://github.com/ejlevin1/hermes-access/issues/22)
+* **o1-managed-optin:** hermes-access managed tests opt-in: select wrapper over both pytest runs, ([7cc6e75](https://github.com/ejlevin1/hermes-access/commit/7cc6e7591ef073fef35a707451023d11e001faf2)), closes [#22](https://github.com/ejlevin1/hermes-access/issues/22)
+* **tests:** opt into devx managed tests with a select wrapper over both pytest runs ([1412748](https://github.com/ejlevin1/hermes-access/commit/141274840fae104ba176d0edd9b10703148fec33)), closes [#22](https://github.com/ejlevin1/hermes-access/issues/22)
+* **tests:** opt into devx managed tests with a select wrapper over both pytest runs ([ddde8b0](https://github.com/ejlevin1/hermes-access/commit/ddde8b09ca8294fdfa2cb0d0de653f6d9471a243)), closes [#22](https://github.com/ejlevin1/hermes-access/issues/22)
+
+
+### Bug Fixes
+
+* **bld_01a2ac0e-ae9a-71d4-bb53-4b7d5f2d1441:** w80a-hermes-access-mtime-18: FileSnapshotSource sees ([339d2a7](https://github.com/ejlevin1/hermes-access/commit/339d2a71dda8f4e54de4004eba3f4e69069dbacc)), closes [#18](https://github.com/ejlevin1/hermes-access/issues/18)
+* **bld_01a2b652-e1f7-74ca-82b6-d143d2627b88:** w116p-hermes-access-219-proof: FileSnapshotSource ([a101b1e](https://github.com/ejlevin1/hermes-access/commit/a101b1e6171e9c8fb8682fa954851aafb43f475b)), closes [#19](https://github.com/ejlevin1/hermes-access/issues/19)
+* **client:** detect same-size in-place rewrite within one mtime tick ([d868863](https://github.com/ejlevin1/hermes-access/commit/d868863a0b7973bb219fd7d6b58e7d5dc3969f54)), closes [#18](https://github.com/ejlevin1/hermes-access/issues/18)
+* **client:** end the content recheck once the file's mtime is older than the window ([fe3e6f2](https://github.com/ejlevin1/hermes-access/commit/fe3e6f2a93ae5aa6447742e9c4aa16bc65b94857)), closes [#18](https://github.com/ejlevin1/hermes-access/issues/18)
+* **client:** take file source read time from the injected clock ([cc6c71f](https://github.com/ejlevin1/hermes-access/commit/cc6c71f0e33d9fbb448f2d8de39cbc924237ce61)), closes [#19](https://github.com/ejlevin1/hermes-access/issues/19)
+* **f1-change-detect:** current() also detects a same-size, same-inode rewrite within one mtime ([cad65d8](https://github.com/ejlevin1/hermes-access/commit/cad65d8c030fdc1c729050d6e19fc5527de22213)), closes [#18](https://github.com/ejlevin1/hermes-access/issues/18)
+* **f1-recent-window-clock:** _read_at_ns comes from the injected clock; a future mtime does not ([af9ac23](https://github.com/ejlevin1/hermes-access/commit/af9ac236f0cdfd7360832743ec4b5f4be3e8bc88)), closes [#19](https://github.com/ejlevin1/hermes-access/issues/19)
+* **tests:** declare the selection input of the unit step ([4509453](https://github.com/ejlevin1/hermes-access/commit/45094537dc0db2d305a463a942cfa147e11983c1)), closes [#22](https://github.com/ejlevin1/hermes-access/issues/22)
+
 ## [0.1.8](https://github.com/ejlevin1/hermes-access/compare/v0.1.7...v0.1.8) (2026-12-07)
 
 
